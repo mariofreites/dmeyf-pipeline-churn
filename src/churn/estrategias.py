@@ -1,0 +1,103 @@
+"""Estrategias: todas comparten la misma interfaz (entrenar / predecir).
+
+- Congelada: se entrena una sola vez en el bootstrap con 2019 y nunca se toca.
+- Reentreno: cada mes que se conoce una clase nueva, reentrena con los últimos N meses etiquetados,
+  todas las bajas y una fracción de CONTINUA, con los mismos hiperparámetros.
+`ranking` elige qué variables usa: "crudo" (lags y deltas) o "rank" (montos rankeados dentro del mes).
+Para agregar una estrategia alcanza con sumarla a config.yaml (o escribir otra clase con esta interfaz).
+"""
+import json
+import time
+from datetime import datetime
+
+import lightgbm as lgb
+import numpy as np
+
+from .config import CFG, P, NUM_THREADS, rango
+from .datos import cargar_variables
+
+PARAMS_FIJOS = {
+    "objective": "binary", "boosting": "gbdt", "bagging_freq": 1, "max_depth": -1,
+    "min_gain_to_split": 0.0, "min_sum_hessian_in_leaf": 0.001, "lambda_l1": 0.0, "lambda_l2": 0.0,
+    "max_bin": 31, "feature_pre_filter": False, "force_col_wise": True, "verbose": -1,
+}
+
+
+class Estrategia:
+    def __init__(self, nombre, cfg):
+        self.nombre = nombre
+        self.cfg = cfg
+        self.reentrena = cfg.get("reentrena", False)
+        self.tipo = "rank" if cfg.get("ranking") else "crudo"
+        self.semillas = cfg.get("semillas", [101737])
+        self.dir = P.modelos / nombre
+
+    # --- versiones guardadas -------------------------------------------------------------
+    def version_actual(self):
+        versiones = sorted(p for p in self.dir.glob("v*") if (p / "meta.json").exists())
+        return versiones[-1] if versiones else None
+
+    def meta_actual(self):
+        v = self.version_actual()
+        return json.loads((v / "meta.json").read_text()) if v else None
+
+    # --- entrenamiento -------------------------------------------------------------------
+    def meses_entrenamiento(self, meses_etiquetados):
+        if not self.reentrena:
+            return rango(*CFG["modelo"]["meses_congelado"])
+        return sorted(meses_etiquetados)[-self.cfg["ventana_meses"]:]
+
+    def entrenar(self, con, meses):
+        t0 = time.perf_counter()
+        ids, X, features = cargar_variables(self.tipo, meses)
+        clase = con.execute(
+            f"SELECT numero_de_cliente, mes AS foto_mes, clase_ternaria FROM clase WHERE mes IN ({', '.join(map(str, meses))})"
+        ).df()
+        ids = ids.merge(clase, on=["numero_de_cliente", "foto_mes"], how="left")
+        if ids["clase_ternaria"].isna().any():
+            raise RuntimeError(f"{self.nombre}: hay filas sin clase en {meses}")
+        y = ids["clase_ternaria"].isin(CFG["modelo"]["positivos"]).to_numpy()
+
+        filas = np.arange(len(y))
+        fraccion = self.cfg.get("fraccion_continua")
+        if fraccion:
+            rng = np.random.default_rng(self.semillas[0])
+            continua = (ids["clase_ternaria"] == "CONTINUA").to_numpy()
+            filas = filas[~continua | (rng.random(len(y)) < fraccion)]
+
+        version = self.dir / f"v{datetime.now():%Y%m%d_%H%M%S}_{meses[-1]}"
+        version.mkdir(parents=True, exist_ok=True)
+        dtrain = lgb.Dataset(X[filas], label=y[filas].astype(np.float32), feature_name=features,
+                             params={"max_bin": 31, "feature_pre_filter": False, "verbose": -1}, free_raw_data=True)
+        importancia = np.zeros(len(features))
+        for s in self.semillas:
+            params = {**PARAMS_FIJOS, **CFG["modelo"]["hiperparametros"], "num_threads": NUM_THREADS,
+                      "seed": s, "bagging_seed": s, "feature_fraction_seed": s}
+            params["num_leaves"] = int(params["num_leaves"])
+            # min_data_in_leaf se eligió para las ~507 mil filas del baseline: se escala a las filas reales
+            # (con undersampling o con una muestra de clientes, el valor original no dejaría abrir hojas)
+            escala = len(filas) / CFG["modelo"]["filas_baseline"]
+            params["min_data_in_leaf"] = max(20, int(round(params["min_data_in_leaf"] * escala)))
+            booster = lgb.train(params, dtrain, num_boost_round=CFG["modelo"]["iteraciones"])
+            booster.save_model(str(version / f"modelo_s{s}.txt"))
+            importancia += booster.feature_importance("gain")
+        meta = {"estrategia": self.nombre, "meses": meses, "features": features, "semillas": self.semillas,
+                "filas": int(len(filas)), "segundos": time.perf_counter() - t0}
+        (version / "meta.json").write_text(json.dumps(meta))
+        con.execute("INSERT INTO modelos VALUES (?, ?, ?, ?, ?, now())",
+                    [self.nombre, version.name, f"{meses[0]}-{meses[-1]}", int(len(filas)), meta["segundos"]])
+        return dict(zip(features, importancia / len(self.semillas)))
+
+    # --- predicción ----------------------------------------------------------------------
+    def predecir(self, mes):
+        version = self.version_actual()
+        meta = self.meta_actual()
+        ids, X, _ = cargar_variables(self.tipo, [mes], features=meta["features"])
+        prob = np.zeros(len(ids))
+        for s in meta["semillas"]:
+            prob += lgb.Booster(model_file=str(version / f"modelo_s{s}.txt")).predict(X, num_threads=NUM_THREADS)
+        return ids["numero_de_cliente"].to_numpy(), prob / len(meta["semillas"])
+
+
+def todas():
+    return {nombre: Estrategia(nombre, cfg) for nombre, cfg in CFG["estrategias"].items()}

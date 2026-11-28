@@ -1,0 +1,59 @@
+# Configuración del pipeline. Todo lo que un integrante del grupo podría querer cambiar está acá.
+
+datos:
+  url: https://storage.googleapis.com/open-courses/dmeyf2026-9c6f/competencia_02_crudo.csv.gz
+  archivo: ~/datasets/competencia_02_crudo.csv.gz   # se baja solo si no existe
+  meses_bootstrap: [201901, 201912]                  # lo único que se usa para definir estrategias
+  meses_referencia: [201907, 201908, 201909]         # contra qué se mide el drift (201910 tiene variables rotas)
+
+ganancia:            # millones por cliente contactado
+  baja2: 1.0725
+  otro: -0.0275
+
+corte:               # el baseline envió 4322 en 201910: se usa la misma proporción de clientes
+  envios_baseline: 4322
+  mes_baseline: 201910
+
+modelo:              # hiperparámetros del baseline (dmeyf-experimentos-colaborativos/resultados/baseline)
+  iteraciones: 852
+  hiperparametros:
+    num_leaves: 545
+    learning_rate: 0.010473882804937966
+    min_data_in_leaf: 2474
+    feature_fraction: 0.7567603174345078
+    bagging_fraction: 0.6298115793636012
+  filas_baseline: 506871   # filas de 201903-201906, donde se eligió min_data_in_leaf (se escala a cada entrenamiento)
+  meses_congelado: [201903, 201910]   # entrenamiento de las estrategias congeladas
+  positivos: [BAJA+1, BAJA+2]
+
+estrategias:
+  A:
+    descripcion: Baseline congelado, lags y deltas sin ranking
+    reentrena: false
+    ranking: false
+  C:
+    descripcion: Congelado con montos rankeados por mes
+    reentrena: false
+    ranking: true
+  B:
+    descripcion: Reentreno mensual con montos rankeados y undersampling
+    reentrena: true
+    ranking: true
+    ventana_meses: 6          # últimos meses con clase conocida
+    fraccion_continua: 0.10   # undersampling de CONTINUA (todas las bajas entran)
+    semillas: [101737]
+
+decision:
+  inicial: B                  # campeona hasta que haya ganancia real para comparar
+  meses_comparacion: 2        # promedio de ganancia real de los últimos N meses etiquetados
+
+chequeos:
+  psi_vigilar: 0.10
+  psi_alerta: 0.25
+  rota_pct: 0.99              # 99 % de nulos o de ceros en el mes = variable rota...
+  rota_ref_max: 0.90          # ...si en la referencia tenía menos de 90 % (si casi siempre es cero, no se rompió)
+  salto_pct: 0.30             # aumento de nulos o ceros contra 2019 que también cuenta como rotura
+  filas_variacion: 0.15       # cambio de filas contra el mes anterior
+  top_importantes: 20         # una alerta sobre estas variables es de severidad alta
+
+limite_minutos: 15

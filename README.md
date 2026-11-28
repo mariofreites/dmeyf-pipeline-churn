@@ -1,0 +1,84 @@
+# Pipeline productivo de churn (DMEyF 2026)
+
+Por cada archivo `input/<yyyymm>.csv` (un mes, sin clase) el pipeline escribe `output/churn_<yyyymm>.csv` con
+`numero_de_cliente`, `probabilidad` y `enviar`, y regenera un reporte acumulativo en `reporte/index.html`.
+Corre tres estrategias, elige una por mes y compara las tres en el reporte. Objetivo: menos de 15 minutos por mes.
+
+## Cómo funciona
+
+```
+input/202007.csv
+  1 ingesta     guarda el mes en data/historia/ (parquet) y lo registra para no procesarlo dos veces
+  2 chequeos    columnas faltantes, nulos, ceros, variables rotas y drift (PSI) contra 2019
+  3 clase       con el mes M en el histórico ya se sabe quién de M-2 fue BAJA+2: ganancia real con rezago
+  4 variables   lags y deltas (como el baseline) y, aparte, montos rankeados dentro del mes
+  5 reentreno   las estrategias que reentrenan suman el mes que acaba de tener clase
+  6 scoring     cada estrategia predice el mes
+  7 decisión    elige la campeona y escribe output/churn_202007.csv
+  8 reporte     reporte/index.html
+```
+
+Todo lo calculado queda en `data/pipeline.duckdb` (registro, chequeos, alertas, clase, predicciones, métricas,
+decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
+
+**Estrategias** (todas con los hiperparámetros del baseline de la cátedra, sin Optuna en el MVP):
+
+| | Variables | ¿Reentrena? | Para qué |
+|---|---|---|---|
+| A | lags y deltas (baseline tal cual) | No, 201903–201910 | control: muestra cómo se degrada un modelo fijo |
+| C | lags y deltas con montos rankeados por mes | No, 201903–201910 | cuánto aporta el ranking contra la inflación |
+| B | lags y deltas con montos rankeados por mes | Sí, últimos 6 meses con clase, todas las bajas y 10 % de CONTINUA | cuánto aporta reentrenar |
+
+**Decisión:** hasta que hay ganancia real manda B; después, la de mayor ganancia real promedio en los últimos
+2 meses con clase. **Corte:** se envía a la misma proporción de clientes que el baseline en 201910 (4322 envíos, 3,2 %).
+
+**Chequeos:** detectan y avisan. Una variable faltante o rota (99 % de ceros o nulos, o un salto de más de 30 puntos
+contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. La severidad
+depende de la importancia de la variable en el baseline. Todos los umbrales están en `config.yaml`.
+
+## Instalación (una vez por máquina)
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
+git clone https://github.com/mariofreites/dmeyf-pipeline-churn.git ~/dmeyf-pipeline-churn
+cd ~/dmeyf-pipeline-churn
+uv sync
+uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga 2019, entrena A, B y C (~30-60 min)
+```
+
+## Operación
+
+```bash
+cd ~/dmeyf-pipeline-churn
+uv run churn watch            # deja mirando input/ cada 10 segundos (o `uv run churn run` para una sola pasada)
+cp ~/202007.csv input/        # en otra terminal: el pipeline lo detecta y arranca
+uv run churn serve --port 8080   # el reporte en http://<IP externa de la VM>:8080
+```
+
+- Para ver el reporte en el puerto 80 (abierto en las VMs con "HTTP traffic"):
+  `sudo $(which python3) -m http.server 80 -d reporte`.
+- Un archivo ya procesado se saltea. Para reprocesar desde un mes: `uv run churn reset --desde 202007`.
+- Para empezar de cero: `uv run churn reset --todo` y de nuevo `bootstrap`.
+- Si una corrida se corta a la mitad, queda el lock `data/.lock`: borrarlo y volver a correr.
+
+## Prueba completa 202001–202006
+
+```bash
+uv run churn simular 202001 202006    # exporta esos meses del dataset (sin clase) y los copia de a uno en input/
+```
+
+Prueba rápida con el 5 % de los clientes (unos minutos en total): anteponer `CHURN_MUESTRA=0.05` a `bootstrap` y a
+`simular`, en una carpeta separada (cambia los datos guardados).
+
+## Estructura
+
+```
+config.yaml            todo lo configurable: meses, ganancia, corte, hiperparámetros, estrategias, umbrales
+src/churn/cli.py       el comando `churn`
+src/churn/pipeline.py  bootstrap, los 8 pasos y el orquestador
+src/churn/datos.py     histórico, clase rezagada y variables (DuckDB)
+src/churn/chequeos.py  calidad de datos y drift
+src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla en config.yaml)
+src/churn/ganancia.py  ganancia, corte y métricas
+src/churn/reporte.py   reporte HTML
+```

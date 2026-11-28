@@ -1,0 +1,85 @@
+"""Comando `churn`. Ejemplos:
+
+  uv run churn bootstrap              una sola vez: carga 2019, entrena A, B y C, puntúa 201911-201912
+  uv run churn run                    procesa los CSV nuevos de input/
+  uv run churn watch                  igual que run, cada 10 segundos (detecta archivos solo)
+  uv run churn report                 regenera reporte/index.html
+  uv run churn serve --port 8080      sirve el reporte en http://<IP>:8080
+  uv run churn exportar 202001 202006 arma input de prueba desde el dataset (sin clase)
+  uv run churn simular 202001 202006  copia esos meses de a uno en input/ y procesa cada uno
+  uv run churn reset --desde 202003   borra lo procesado desde ese mes (para reprocesar)
+  uv run churn reset --todo           borra todo (después hay que volver a correr bootstrap)
+"""
+import argparse
+import shutil
+import time
+from pathlib import Path
+
+from .config import P, CFG, rango, filtro_muestra
+
+
+def exportar(desde, hasta, destino):
+    import duckdb
+    from .pipeline import dataset
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    meses = [m for m in rango(desde, hasta) if not (destino / f"{m}.csv").exists()]
+    if not meses:
+        return
+    con = duckdb.connect()
+    con.execute(f"""CREATE TABLE t AS SELECT * FROM read_csv('{dataset().as_posix()}', sample_size = -1)
+                    WHERE foto_mes IN ({", ".join(map(str, meses))}) AND {filtro_muestra()}""")
+    for m in meses:
+        archivo = destino / f"{m}.csv"
+        con.execute(f"COPY (SELECT * FROM t WHERE foto_mes = {m}) TO '{archivo.as_posix()}' (HEADER, DELIMITER ',')")
+        print("escrito", archivo, flush=True)
+
+
+def simular(desde, hasta, origen):
+    from .pipeline import run
+    exportar(desde, hasta, origen)
+    for m in rango(desde, hasta):  # que no queden copias viejas de estos meses en input/
+        (P.input / f"{m}.csv").unlink(missing_ok=True)
+    for m in rango(desde, hasta):
+        destino = P.input / f"{m}.csv"
+        shutil.copy(Path(origen) / f"{m}.csv", destino)
+        destino.touch()  # el reloj de 15 minutos arranca acá
+        run()
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="churn", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("bootstrap")
+    sub.add_parser("run")
+    w = sub.add_parser("watch"); w.add_argument("--intervalo", type=int, default=10)
+    sub.add_parser("report")
+    s = sub.add_parser("serve"); s.add_argument("--port", type=int, default=8080)
+    for nombre in ("exportar", "simular"):
+        e = sub.add_parser(nombre)
+        e.add_argument("desde", type=int); e.add_argument("hasta", type=int)
+        e.add_argument("--carpeta", default=str(P.data / "meses_prueba"))
+    r = sub.add_parser("reset"); g = r.add_mutually_exclusive_group(required=True)
+    g.add_argument("--desde", type=int); g.add_argument("--todo", action="store_true")
+    a = ap.parse_args()
+
+    from . import pipeline, reporte
+    if a.cmd == "bootstrap":
+        pipeline.bootstrap()
+    elif a.cmd == "run":
+        pipeline.run()
+    elif a.cmd == "watch":
+        pipeline.watch(a.intervalo)
+    elif a.cmd == "report":
+        reporte.generar()
+    elif a.cmd == "serve":
+        import functools, http.server
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(P.reporte))
+        print(f"Reporte en http://0.0.0.0:{a.port}/ (Ctrl+C para salir)")
+        http.server.ThreadingHTTPServer(("0.0.0.0", a.port), handler).serve_forever()
+    elif a.cmd == "exportar":
+        exportar(a.desde, a.hasta, a.carpeta)
+    elif a.cmd == "simular":
+        simular(a.desde, a.hasta, a.carpeta)
+    elif a.cmd == "reset":
+        pipeline.reset(desde=a.desde, todo=a.todo)
