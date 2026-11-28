@@ -115,15 +115,23 @@ def chequear_mes(con, mes):
             estado = "vigilar"
         if estado in ("faltante", "rota"):
             anular.append((mes, col, motivo))
-            alerta(con, mes, "chequeos", severidad(col), f"{col} {estado} ({motivo}): se anula este mes")
-        elif estado == "drift" and severidad(col) == "alta":
-            alerta(con, mes, "chequeos", "media", f"{col} con drift fuerte (PSI {valor_psi:.2f}) y es de las {top} más importantes")
         filas.append((mes, col, nulos, ceros, r["nulos"], r["ceros"], valor_psi, estado, importancia.get(col)))
 
     con.executemany("INSERT INTO chequeos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", filas)
     if anular:
         con.executemany("INSERT INTO anuladas VALUES (?, ?, ?)", anular)
+    # una alerta por tipo de problema (no una por variable), con las importantes nombradas
+    rotas = [f for f in filas if f[7] in ("rota", "faltante")]
+    rotas_imp = [f[1] for f in rotas if severidad(f[1]) == "alta"]
+    if rotas_imp:
+        alerta(con, mes, "chequeos", "alta", f"{len(rotas_imp)} variables importantes rotas o faltantes, anuladas este mes: {', '.join(rotas_imp)}")
+    if len(rotas) > len(rotas_imp):
+        otras = [f[1] for f in rotas if severidad(f[1]) != "alta"]
+        alerta(con, mes, "chequeos", "baja", f"{len(otras)} variables menos importantes rotas o faltantes, anuladas: {', '.join(otras[:12])}{'…' if len(otras) > 12 else ''}")
+    drift_imp = [f"{f[1]} ({f[6]:.2f})" for f in filas if f[7] == "drift" and severidad(f[1]) == "alta"]
+    if drift_imp:
+        alerta(con, mes, "chequeos", "media", f"drift fuerte en variables importantes: {', '.join(drift_imp)}")
     n_drift = sum(f[7] == "drift" for f in filas)
-    if n_drift:
+    if n_drift > len(drift_imp):
         alerta(con, mes, "chequeos", "baja", f"{n_drift} variables con PSI > {cfg['psi_alerta']}")
     return n

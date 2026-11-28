@@ -189,7 +189,17 @@ def elegir_campeona(con):
     meses = sorted(completos[completos == len(estrategias)].index)[-n:]
     prom = m[m["mes"].isin(meses)].groupby("estrategia")["ganancia"].mean().sort_values(ascending=False)
     detalle = ", ".join(f"{k} {v:.1f}" for k, v in prom.items())
-    return prom.index[0], f"mayor ganancia real promedio en {meses[0]}-{meses[-1]} ({detalle} millones)"
+    periodo = f"{meses[0]}-{meses[-1]}" if meses[0] != meses[-1] else f"{meses[0]}"
+    # Histéresis: solo se cambia de campeona si la nueva gana por más que el ruido entre semillas
+    anterior = con.execute("SELECT campeona FROM decisiones ORDER BY mes DESC LIMIT 1").fetchone()
+    margen = CFG["decision"]["margen_cambio"]
+    mejor = prom.index[0]
+    if anterior and anterior[0] in prom.index and anterior[0] != mejor:
+        actual = anterior[0]
+        if prom[mejor] <= prom[actual] * (1 + margen):
+            return actual, (f"se mantiene: {mejor} gana por menos de {margen:.0%} en {periodo}, dentro del ruido "
+                            f"({detalle} millones)")
+    return mejor, f"mayor ganancia real promedio en {periodo} ({detalle} millones)"
 
 
 def paso_decision(con, mes):
@@ -254,17 +264,14 @@ def procesar_mes(con, ruta):
             else:
                 funcion(con, mes)
             con.execute("INSERT INTO tiempos VALUES (?, ?, ?)", [mes, nombre, time.perf_counter() - t])
-        t = time.perf_counter()
         log("8 reporte")
-        con.execute("INSERT INTO tiempos VALUES (?, '8 reporte', 0)", [mes])
-        segundos = time.perf_counter() - t_total
+        segundos = time.perf_counter() - t_total + 5  # + unos segundos estimados del reporte
+        con.execute("INSERT INTO tiempos VALUES (?, '8 reporte', 5)", [mes])
         con.execute("UPDATE registro SET fin = now(), estado = 'ok', segundos = ? WHERE mes = ?", [segundos, mes])
         limite = CFG["limite_minutos"] * 60
         if segundos > limite:
             alerta(con, mes, "operacion", "alta", f"la corrida tardó {segundos / 60:.1f} min (límite {CFG['limite_minutos']})")
         con.execute("CHECKPOINT")
-        reporte.generar(con)
-        con.execute("UPDATE tiempos SET segundos = ? WHERE mes = ? AND paso = '8 reporte'", [time.perf_counter() - t, mes])
         reporte.generar(con)
         espera = (datetime.now() - inicio_archivo).total_seconds()
         log(f"=== {mes} listo en {segundos / 60:.1f} min ({espera / 60:.1f} min desde que se copió el archivo) ===")

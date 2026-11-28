@@ -1,199 +1,402 @@
-"""Reporte acumulativo: reporte/index.html, regenerado entero desde la base después de cada mes.
+"""Dashboard de seguimiento: reporte/index.html, regenerado entero desde la base después de cada mes.
 
-Orden pensado como una historia: 1) ¿puedo usar la salida de este mes? 2) ¿funcionaron las
-recomendaciones pasadas? 3) ¿qué está cambiando en los datos? 4) ¿cómo anduvo la operación?
+Es un solo archivo HTML (Plotly va adentro), así que se abre sin internet y se puede mandar por mail.
+Arriba, los indicadores del último mes y qué pasó; después cuatro pestañas, cada gráfico responde una pregunta:
+  Resumen      ¿puedo usar la salida de este mes? ¿funcionaron las recomendaciones pasadas?
+  Estrategias  ¿cuál gana, por cuánto, y el corte está bien puesto?
+  Datos        ¿qué variables se rompieron o se movieron, y pesan en el modelo?
+  Operación    ¿entramos en el tiempo? ¿qué modelos hay en uso?
 """
 import html
 from datetime import datetime
 
+import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 from plotly.offline import get_plotlyjs
 
-
-def plotly_js():
-    """Plotly va dentro del HTML: el reporte se abre igual sin internet."""
-    return get_plotlyjs()
-
 from .config import CFG, P
+from . import ganancia
 
-COLORES = {"A": "#7f7f7f", "B": "#1f77b4", "C": "#2ca02c", "D": "#9467bd"}
+# Paleta (categórica en orden fijo, estados reservados), validada para daltonismo.
+COLOR = {"A": "#257de0", "B": "#f47230", "C": "#00b894", "D": "#f2a600"}
+ESTADO = {"ok": "#0aac23", "media": "#fbb315", "alta": "#dc3c3d", "baja": "#9c9c9c"}
+TINTA, TINTA2, GRILLA, EJE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+FUENTE = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 
-def _fig(fig, alto=380):
-    fig.update_layout(height=alto, margin=dict(l=40, r=20, t=40, b=40), template="plotly_white",
-                      legend=dict(orientation="h", y=-0.2))
-    return fig.to_html(full_html=False, include_plotlyjs=False)
+def _layout(fig, alto=360, titulo=None, leyenda=True):
+    fig.update_layout(
+        height=alto, margin=dict(l=56, r=24, t=48 if titulo else 16, b=48),
+        title=dict(text=titulo, x=0, xanchor="left", font=dict(size=15, color=TINTA)) if titulo else None,
+        paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", font=dict(family=FUENTE, size=12, color=TINTA2),
+        hoverlabel=dict(font=dict(family=FUENTE)), hovermode="x unified",
+        showlegend=leyenda, legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right", title=None),
+    )
+    fig.update_xaxes(showgrid=False, linecolor=EJE, tickfont=dict(color=TINTA2), type="category")
+    fig.update_yaxes(gridcolor=GRILLA, zeroline=True, zerolinecolor=EJE, tickfont=dict(color=TINTA2))
+    return fig
 
 
-def _tabla(df, max_filas=60):
-    if df.empty:
+def _html_fig(fig):
+    return fig.to_html(full_html=False, include_plotlyjs=False, config={"displaylogo": False, "responsive": True})
+
+
+def _tabla(df, max_filas=200):
+    if df is None or df.empty:
         return "<p class='nota'>Sin datos todavía.</p>"
-    return df.head(max_filas).to_html(index=False, classes="tabla", border=0, float_format=lambda x: f"{x:,.3f}")
+    return df.head(max_filas).to_html(index=False, classes="tabla", border=0, na_rep="",
+                                      float_format=lambda x: f"{x:,.3f}")
 
 
+def _plegable(titulo, contenido):
+    return f"<details><summary>{titulo}</summary>{contenido}</details>"
+
+
+def _tarjeta(etiqueta, valor, detalle="", estado=None):
+    punto = f"<span class='punto' style='background:{ESTADO[estado]}'></span>" if estado else ""
+    return f"<div class='tarjeta'><div class='etq'>{etiqueta}</div><div class='valor'>{punto}{valor}</div><div class='det'>{detalle}</div></div>"
+
+
+def _sin_datos(texto):
+    return f"<div class='vacio'>{texto}</div>"
+
+
+# ---------------------------------------------------------------------------------------------
 def generar(con=None):
     from .db import conectar
     propia = con is None
     con = con or conectar()
     q = lambda sql: con.execute(sql).df()
+    limite = CFG["limite_minutos"]
+    estrategias = list(CFG["estrategias"])
 
     registro = q("SELECT * FROM registro WHERE estado <> 'bootstrap' ORDER BY mes")
+    prod = registro["mes"].tolist()
     decisiones = q("SELECT * FROM decisiones ORDER BY mes")
-    alertas = q("SELECT * FROM alertas ORDER BY mes DESC, CASE severidad WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END")
+    alertas = q("SELECT * FROM alertas WHERE mes >= 202001 ORDER BY mes DESC, CASE severidad WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END")
     metricas = q("SELECT * FROM metricas ORDER BY mes, estrategia")
     chequeos = q("SELECT * FROM chequeos")
     tiempos = q("SELECT * FROM tiempos ORDER BY mes, paso")
-    modelos = q("SELECT * FROM modelos ORDER BY creado")
+    modelos = q("SELECT estrategia, version, meses, filas, round(segundos / 60, 1) AS minutos, creado FROM modelos ORDER BY creado DESC")
     envios = q("SELECT mes, estrategia, sum(enviar) AS envios, count(*) AS clientes, avg(probabilidad) AS prob_media FROM predicciones GROUP BY ALL ORDER BY mes, estrategia")
 
-    partes = []
-
-    # 1. Semáforo del último mes -----------------------------------------------------------
-    if not registro.empty:
+    # ---- indicadores del último mes --------------------------------------------------------
+    cabecera, que_paso = "", []
+    if registro.empty:
+        cabecera = _sin_datos("Todavía no se procesó ningún mes. Copiar un archivo en <code>input/</code> y correr <code>uv run churn run</code>.")
+        mes = None
+    else:
         ult = registro.iloc[-1]
         mes = int(ult["mes"])
         al = alertas[alertas["mes"] == mes]
-        color = "rojo" if (al["severidad"] == "alta").any() or str(ult["estado"]).startswith("error") else \
-                "amarillo" if (al["severidad"] == "media").any() else "verde"
+        error = str(ult["estado"]).startswith("error")
+        n_alta, n_media = int((al["severidad"] == "alta").sum()), int((al["severidad"] == "media").sum())
+        semaforo = "alta" if error or n_alta else "media" if n_media else "ok"
+        texto_sem = {"alta": "Revisar", "media": "Con avisos", "ok": "OK"}[semaforo]
         dec = decisiones[decisiones["mes"] == mes]
         campeona = dec["campeona"].iloc[0] if not dec.empty else "-"
-        motivo = dec["motivo"].iloc[0] if not dec.empty else ""
         env = envios[(envios["mes"] == mes) & (envios["estrategia"] == campeona)]
         n_env = int(env["envios"].iloc[0]) if not env.empty else 0
         n_cli = int(env["clientes"].iloc[0]) if not env.empty else 0
         minutos = (ult["segundos"] or 0) / 60
-        partes.append(f"""
-        <section><h2>1. ¿Puedo usar la salida de {mes}?</h2>
-        <div class='semaforo {color}'>{color.upper()}</div>
-        <ul>
-          <li><b>Estado de la corrida:</b> {html.escape(str(ult['estado']))}, {minutos:.1f} min (límite {CFG['limite_minutos']}).</li>
-          <li><b>Estrategia elegida:</b> {campeona}. {html.escape(motivo)}.</li>
-          <li><b>Envíos:</b> {n_env:,} de {n_cli:,} clientes. Archivo: <code>output/churn_{mes}.csv</code>.</li>
-          <li><b>Alertas del mes:</b> {(al['severidad'] == 'alta').sum()} altas, {(al['severidad'] == 'media').sum()} medias, {(al['severidad'] == 'baja').sum()} bajas.</li>
-        </ul>
-        {_tabla(al[['paso', 'severidad', 'mensaje']])}
-        </section>""")
-    else:
-        partes.append("<section><h2>1. Todavía no se procesó ningún mes</h2><p>Copiar un archivo en input/ y correr <code>uv run churn run</code>.</p></section>")
+        ch_mes = chequeos[chequeos["mes"] == mes]
+        rotas = ch_mes[ch_mes["estado"].isin(["rota", "faltante"])]
+        rotas_top = rotas[rotas["importancia_rank"].fillna(999) <= CFG["chequeos"]["top_importantes"]]
+        ult_etq = metricas["mes"].max() if not metricas.empty else None
+        if ult_etq is not None:
+            m_ult = metricas[metricas["mes"] == ult_etq].set_index("estrategia")
+            ganadora = m_ult["ganancia"].idxmax()
+            gan_txt = f"{m_ult.loc[ganadora, 'ganancia']:,.0f} M"
+            gan_det = f"de {ult_etq}, la mejor fue {ganadora}"
+        else:
+            gan_txt, gan_det = "-", "llega con 2 meses de rezago"
 
-    # 2. Ganancia real con rezago ----------------------------------------------------------
-    s = ["<section><h2>2. ¿Funcionaron las recomendaciones pasadas?</h2>",
-         "<p class='nota'>La clase de un mes se conoce dos meses después (el cliente estaba en M+1 y no está en M+2). "
-         "Por eso la ganancia real llega con rezago. Ganancia en millones: +"
-         f"{CFG['ganancia']['baja2']} por BAJA+2 contactado, {CFG['ganancia']['otro']} por cualquier otro.</p>"]
+        cabecera = "<div class='tarjetas'>" + "".join([
+            _tarjeta(f"Estado de {mes}", texto_sem, f"{n_alta} alertas altas, {n_media} medias" + (" &middot; revisar antes de usar la salida" if semaforo == "alta" else ""), semaforo),
+            _tarjeta("Estrategia elegida", campeona, html.escape(CFG["estrategias"].get(campeona, {}).get("descripcion", ""))),
+            _tarjeta("Clientes a contactar", f"{n_env:,}", f"{n_env / max(n_cli, 1):.1%} de {n_cli:,} &middot; <code>output/churn_{mes}.csv</code>"),
+            _tarjeta("Última ganancia real", gan_txt, gan_det),
+            _tarjeta("Variables rotas", f"{len(rotas)}", f"{len(rotas_top)} entre las {CFG['chequeos']['top_importantes']} más importantes",
+                     "alta" if len(rotas_top) else "media" if len(rotas) else "ok"),
+            _tarjeta("Tiempo de la corrida", f"{minutos:.1f} min", f"límite {limite} min", "alta" if minutos > limite else "ok"),
+        ]) + "</div>"
+
+        # qué pasó, en palabras
+        if not dec.empty:
+            que_paso.append(f"Se recomienda la estrategia <b>{campeona}</b>: {html.escape(dec['motivo'].iloc[0])}.")
+            if len(decisiones) > 1 and decisiones["campeona"].iloc[-2] != campeona:
+                que_paso.append(f"<b>Cambio de estrategia</b>: el mes anterior mandaba {decisiones['campeona'].iloc[-2]}.")
+        prev = envios[(envios["mes"] < mes) & (envios["estrategia"] == campeona)]
+        if not prev.empty:
+            que_paso.append(f"Clientes en el archivo: {n_cli:,} ({n_cli / prev['clientes'].iloc[-1] - 1:+.1%} contra el mes anterior).")
+        if len(rotas):
+            nombres = ", ".join(rotas_top["variable"].head(8)) or ", ".join(rotas["variable"].head(5))
+            que_paso.append(f"<b>{len(rotas)} variables vinieron rotas o faltantes</b> y se anularon ({len(rotas_top)} importantes: {html.escape(nombres)}). "
+                            "La salida se generó igual, pero con menos información que la habitual.")
+        drift = ch_mes[ch_mes["estado"] == "drift"].sort_values("importancia_rank")
+        if len(drift):
+            que_paso.append(f"{len(drift)} variables con drift fuerte (PSI &gt; {CFG['chequeos']['psi_alerta']}); la más importante: "
+                            f"<code>{html.escape(drift['variable'].iloc[0])}</code> (PSI {drift['psi'].iloc[0]:.2f}).")
+        if ult_etq is not None:
+            m_ult = metricas[metricas["mes"] == ult_etq]
+            partes = ", ".join(f"{r.estrategia} {r.ganancia:,.1f}" for r in m_ult.itertuples())
+            que_paso.append(f"Se conoció la clase de <b>{ult_etq}</b>: ganancia real {partes} millones "
+                            f"(el mejor corte posible daba {m_ult['ganancia_optima'].max():,.1f}).")
+        que_paso.append(f"La corrida tardó {minutos:.1f} de los {limite} minutos disponibles.")
+
+    # ---- pestaña Resumen -----------------------------------------------------------------
+    resumen = []
+    if que_paso:
+        resumen.append("<div class='panel'><h3>Qué pasó este mes</h3><ul>" + "".join(f"<li>{x}</li>" for x in que_paso) + "</ul></div>")
     if metricas.empty:
-        s.append("<p class='nota'>Todavía no hay ningún mes con clase conocida y predicciones.</p>")
+        resumen.append(_sin_datos("La ganancia real aparece cuando se conoce la clase de un mes procesado (dos meses después)."))
     else:
         m = metricas.copy()
-        m["mes"] = m["mes"].astype(str)
+        m["mes_txt"] = m["mes"].astype(str)
         fig = go.Figure()
-        for e, g in m.groupby("estrategia"):
-            fig.add_trace(go.Scatter(x=g["mes"], y=g["ganancia"], mode="lines+markers", name=f"{e} ganancia real",
-                                     line=dict(color=COLORES.get(e))))
-        optimo = m.groupby("mes")["ganancia_optima"].max().reset_index()
-        fig.add_trace(go.Scatter(x=optimo["mes"], y=optimo["ganancia_optima"], mode="lines", name="mejor corte posible (la mejor estrategia)",
-                                 line=dict(color="#bbbbbb", dash="dot")))
-        fig.update_layout(title="Ganancia real por estrategia (millones)", xaxis_type="category")
-        s.append(_fig(fig))
-        m["perdida_por_corte"] = m["ganancia_optima"] - m["ganancia"]
-        s.append("<p class='nota'><b>perdida_por_corte</b>: cuánto más se hubiera ganado con el mejor corte de ese mes. "
-                 "Si es grande y siempre del mismo lado, la regla de corte está mal calibrada.</p>")
-        s.append(_tabla(m[["mes", "estrategia", "envios", "ganancia", "ganancia_optima", "envios_optimos", "perdida_por_corte", "auc", "baja2"]]))
-    if not decisiones.empty:
-        s.append("<h3>Historial de decisiones</h3>" + _tabla(decisiones))
-    s.append("</section>")
-    partes.append("".join(s))
+        opt = m.groupby("mes_txt")["ganancia_optima"].max()
+        fig.add_trace(go.Scatter(x=opt.index, y=opt.values, name="Mejor corte posible", mode="lines",
+                                 line=dict(color="#9c9c9c", width=2, dash="dot"), hovertemplate="%{y:,.1f} M"))
+        for e in estrategias:
+            g = m[m["estrategia"] == e]
+            if g.empty:
+                continue
+            fig.add_trace(go.Scatter(x=g["mes_txt"], y=g["ganancia"], name=f"{e}", mode="lines+markers",
+                                     line=dict(color=COLOR.get(e), width=2), marker=dict(size=8),
+                                     hovertemplate="%{y:,.1f} M"))
+        elegida = m.merge(decisiones.rename(columns={"campeona": "estrategia"}), on=["mes", "estrategia"])
+        if not elegida.empty:
+            fig.add_trace(go.Scatter(x=elegida["mes_txt"], y=elegida["ganancia"], name="Recomendada ese mes", mode="markers",
+                                     marker=dict(size=16, color="rgba(0,0,0,0)", line=dict(color=TINTA, width=2)),
+                                     hovertemplate="recomendada: %{y:,.1f} M"))
+        _layout(fig, 400, "Ganancia real por estrategia (millones), por mes predicho")
+        fig.update_yaxes(title=dict(text="millones", font=dict(color=TINTA2)))
+        resumen.append("<div class='panel'>" + _html_fig(fig) +
+                       "<p class='nota'>Cada punto es lo que se habría ganado contactando a los clientes que esa estrategia marcó con "
+                       f"<code>enviar = 1</code> (+{CFG['ganancia']['baja2']} M por BAJA+2, {CFG['ganancia']['otro']} M por cualquier otro). "
+                       "Se conoce dos meses después de la predicción. El círculo negro marca la estrategia que se entregó ese mes; "
+                       "la línea punteada, el máximo alcanzable con el mejor corte de ese mes.</p></div>")
+        # ganancia acumulada
+        acum = m.sort_values("mes").copy()
+        acum["acum"] = acum.groupby("estrategia")["ganancia"].cumsum()
+        fig = go.Figure()
+        for e in estrategias:
+            g = acum[acum["estrategia"] == e]
+            if not g.empty:
+                fig.add_trace(go.Scatter(x=g["mes_txt"], y=g["acum"], name=e, mode="lines+markers",
+                                         line=dict(color=COLOR.get(e), width=2), marker=dict(size=8), hovertemplate="%{y:,.1f} M"))
+        _layout(fig, 320, "Ganancia acumulada (millones): ¿qué estrategia habría convenido sostener?")
+        resumen.append("<div class='panel'>" + _html_fig(fig) + "</div>")
 
-    # 3. Comparación de estrategias sin esperar la clase ---------------------------------
-    s = ["<section><h2>3. ¿Las estrategias coinciden? (no necesita clase)</h2>"]
-    if not envios.empty:
-        e = envios.copy()
-        e["mes"] = e["mes"].astype(str)
-        fig = px.line(e, x="mes", y="prob_media", color="estrategia", markers=True, color_discrete_map=COLORES,
-                      title="Probabilidad media por estrategia: un salto sin cambio en los datos es sospechoso")
-        fig.update_layout(xaxis_type="category")
-        s.append(_fig(fig, 320))
-        solap = con.execute("""
-            WITH env AS (SELECT mes, estrategia, numero_de_cliente FROM predicciones WHERE enviar = 1)
-            SELECT a.mes, a.estrategia || ' vs ' || b.estrategia AS par,
-                   count(*) FILTER (WHERE b2.numero_de_cliente IS NOT NULL) * 1.0 /
-                   count(DISTINCT a.numero_de_cliente) AS coincidencia
-            FROM (SELECT DISTINCT mes, estrategia FROM env) b
-            JOIN env a ON a.mes = b.mes AND a.estrategia < b.estrategia
-            LEFT JOIN env b2 ON b2.mes = a.mes AND b2.estrategia = b.estrategia AND b2.numero_de_cliente = a.numero_de_cliente
-            GROUP BY ALL ORDER BY 1, 2""").df()
-        if not solap.empty:
-            solap["mes"] = solap["mes"].astype(str)
-            fig = px.line(solap, x="mes", y="coincidencia", color="par", markers=True,
-                          title="Proporción de clientes enviados que comparten dos estrategias")
-            fig.update_layout(xaxis_type="category", yaxis_tickformat=".0%")
-            s.append(_fig(fig, 320))
-    s.append("</section>")
-    partes.append("".join(s))
+    # ---- pestaña Estrategias --------------------------------------------------------------
+    estr = []
+    if not metricas.empty:
+        m = metricas.copy()
+        m["mes_txt"] = m["mes"].astype(str)
+        m["perdida_corte"] = m["ganancia_optima"] - m["ganancia"]
+        fig = go.Figure()
+        for e in estrategias:
+            g = m[m["estrategia"] == e]
+            if not g.empty:
+                fig.add_trace(go.Bar(x=g["mes_txt"], y=g["perdida_corte"], name=e, marker=dict(color=COLOR.get(e), cornerradius=4),
+                                     hovertemplate="%{y:,.1f} M"))
+        _layout(fig, 320, "Plata que se dejó por el corte (mejor corte posible − ganancia real, millones)")
+        fig.update_layout(bargap=0.3, bargroupgap=0.08)
+        estr.append("<div class='panel'>" + _html_fig(fig) +
+                    "<p class='nota'>Si es grande, el problema no es el orden de los clientes sino cuántos se contactan. "
+                    "Comparar con la cantidad de envíos óptima en la tabla de abajo.</p></div>")
 
-    # 4. Calidad de datos y drift ----------------------------------------------------------
-    s = ["<section><h2>4. ¿Qué está cambiando en los datos?</h2>",
-         f"<p class='nota'>PSI de cada variable contra 2019 (meses {CFG['datos']['meses_referencia']}). "
-         f"Menos de {CFG['chequeos']['psi_vigilar']}: estable. Más de {CFG['chequeos']['psi_alerta']}: cambio fuerte. "
-         "Las variables están ordenadas por importancia en el baseline (arriba, las que más pesan).</p>"]
-    if not chequeos.empty:
-        top = chequeos.dropna(subset=["importancia_rank"]).sort_values("importancia_rank")
-        nombres = top.drop_duplicates("variable").head(30)["variable"].tolist()
-        mapa = chequeos[chequeos["variable"].isin(nombres)].pivot(index="variable", columns="mes", values="psi").reindex(nombres)
-        fig = go.Figure(go.Heatmap(z=mapa.values, x=[str(c) for c in mapa.columns], y=mapa.index, zmin=0, zmax=0.5,
-                                   colorscale=[[0, "#f7f7f7"], [0.2, "#fde0a5"], [0.5, "#f4a259"], [1, "#c0392b"]],
-                                   colorbar=dict(title="PSI")))
-        fig.update_layout(title="PSI de las 30 variables más importantes", xaxis_type="category", yaxis_autorange="reversed")
-        s.append(_fig(fig, 700))
-        resumen = chequeos.groupby(["mes", "estado"]).size().unstack(fill_value=0).reset_index()
-        s.append("<h3>Variables por estado y mes</h3>" + _tabla(resumen))
-        problemas = chequeos[chequeos["estado"].isin(["rota", "faltante"])].sort_values(["mes", "importancia_rank"])
-        s.append("<h3>Variables rotas o faltantes (se anularon ese mes)</h3>" +
-                 _tabla(problemas[["mes", "variable", "estado", "nulos", "nulos_ref", "ceros", "ceros_ref", "psi", "importancia_rank"]]))
-        drift = chequeos[chequeos["estado"] == "drift"].sort_values(["mes", "importancia_rank"])
-        s.append("<h3>Variables con drift fuerte</h3>" + _tabla(drift[["mes", "variable", "psi", "importancia_rank"]]))
+        # curva de ganancia del último mes etiquetado
+        ult_etq = int(m["mes"].max())
+        pred = q(f"""SELECT p.estrategia, p.probabilidad, p.enviar, c.clase_ternaria FROM predicciones p
+                     JOIN clase c USING (numero_de_cliente, mes) WHERE p.mes = {ult_etq}""")
+        fig = go.Figure()
+        for e in estrategias:
+            g = pred[pred["estrategia"] == e]
+            if g.empty:
+                continue
+            curva = ganancia.curva((g["clase_ternaria"] == "BAJA+2").to_numpy(), g["probabilidad"].to_numpy())
+            tope = min(len(curva), int(g["enviar"].sum() * 3))
+            xs = np.arange(1, tope + 1, max(1, tope // 300))
+            fig.add_trace(go.Scatter(x=xs, y=curva[xs - 1], name=e, mode="lines", line=dict(color=COLOR.get(e), width=2),
+                                     hovertemplate="%{x:,} envíos: %{y:,.1f} M"))
+        corte = int(pred[pred["estrategia"] == estrategias[0]]["enviar"].sum()) if not pred.empty else 0
+        _layout(fig, 340, f"Curva de ganancia de {ult_etq}: ganancia según cuántos clientes se contactan")
+        fig.update_xaxes(type="linear", title=dict(text="clientes contactados (ordenados por probabilidad)", font=dict(color=TINTA2)))
+        fig.update_layout(hovermode="closest")
+        if corte:
+            fig.add_vline(x=corte, line=dict(color=TINTA2, dash="dash", width=1),
+                          annotation_text=f"corte usado: {corte:,}", annotation_position="top left")
+        estr.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+
+        fig = go.Figure()
+        for e in estrategias:
+            g = m[m["estrategia"] == e]
+            if not g.empty:
+                fig.add_trace(go.Scatter(x=g["mes_txt"], y=g["auc"], name=e, mode="lines+markers",
+                                         line=dict(color=COLOR.get(e), width=2), marker=dict(size=8), hovertemplate="%{y:.3f}"))
+        _layout(fig, 280, "AUC por mes: ¿la estrategia ordena bien a los clientes, independientemente del corte?")
+        estr.append("<div class='panel'>" + _html_fig(fig) + "</div>")
     else:
-        s.append("<p class='nota'>Sin chequeos todavía.</p>")
-    s.append("</section>")
-    partes.append("".join(s))
+        estr.append(_sin_datos("Las comparaciones con clase aparecen dos meses después del primer mes procesado."))
 
-    # 5. Operación -------------------------------------------------------------------------
-    s = ["<section><h2>5. ¿Cómo anduvo la operación?</h2>"]
-    if not tiempos.empty:
-        t = tiempos.copy()
-        t["mes"] = t["mes"].astype(str)
+    if not envios.empty:
+        solap = q("""
+            WITH env AS (SELECT mes, estrategia, numero_de_cliente FROM predicciones WHERE enviar = 1)
+            SELECT a.mes, a.estrategia || ' y ' || bb.estrategia AS par,
+                   count(b.numero_de_cliente) * 1.0 / count(*) AS coincidencia
+            FROM env a JOIN (SELECT DISTINCT mes, estrategia FROM env) bb ON bb.mes = a.mes AND a.estrategia < bb.estrategia
+            LEFT JOIN env b ON b.mes = a.mes AND b.estrategia = bb.estrategia AND b.numero_de_cliente = a.numero_de_cliente
+            GROUP BY ALL ORDER BY 1, 2""")
+        if not solap.empty:
+            solap["mes_txt"] = solap["mes"].astype(str)
+            fig = go.Figure()
+            for i, (par, g) in enumerate(solap.groupby("par")):
+                fig.add_trace(go.Scatter(x=g["mes_txt"], y=g["coincidencia"], name=par, mode="lines+markers",
+                                         line=dict(color=["#6a4ce2", "#ee7fac", "#008a17"][i % 3], width=2), marker=dict(size=8),
+                                         hovertemplate="%{y:.0%}"))
+            _layout(fig, 300, "¿Coinciden las estrategias? % de clientes contactados en común (no necesita clase)")
+            fig.update_yaxes(tickformat=".0%", range=[0, 1])
+            estr.append("<div class='panel'>" + _html_fig(fig) +
+                        "<p class='nota'>Una caída brusca indica que algo en los datos del mes afectó a una estrategia y no a la otra: "
+                        "es una alarma temprana, antes de conocer la ganancia.</p></div>")
+    if not metricas.empty:
+        tabla = metricas.assign(perdida_por_corte=metricas["ganancia_optima"] - metricas["ganancia"])
+        estr.append(_plegable("Tabla de métricas por mes y estrategia", _tabla(tabla)))
+    if not decisiones.empty:
+        estr.append(_plegable("Historial de decisiones", _tabla(decisiones)))
+
+    # ---- pestaña Datos ---------------------------------------------------------------------
+    datos = []
+    ch = chequeos[chequeos["mes"].isin(prod)] if prod else chequeos.iloc[0:0]
+    if not ch.empty:
+        top_n = 25
+        orden = (chequeos.dropna(subset=["importancia_rank"]).drop_duplicates("variable")
+                 .sort_values("importancia_rank")["variable"].head(top_n).tolist())
+        mapa = ch[ch["variable"].isin(orden)].pivot(index="variable", columns="mes", values="psi").reindex(orden)
+        estado = ch[ch["variable"].isin(orden)].pivot(index="variable", columns="mes", values="estado").reindex(orden)
+        texto = estado.map(lambda s: "rota" if s in ("rota", "faltante") else "")
+        fig = go.Figure(go.Heatmap(
+            z=mapa.values.clip(0, 1), x=[str(c) for c in mapa.columns], y=[f"{i + 1}. {v}" for i, v in enumerate(mapa.index)],
+            text=texto.values, texttemplate="%{text}", textfont=dict(color="#ffffff", size=11),
+            zmin=0, zmax=0.5, colorscale=[[0, "#f4f8fe"], [0.2, "#9dc8f7"], [0.5, "#338ced"], [1, "#0e3d7e"]],
+            colorbar=dict(title="PSI", thickness=12), xgap=2, ygap=2,
+            hovertemplate="%{y}<br>%{x}: PSI %{z:.2f} %{text}<extra></extra>"))
+        _layout(fig, 640, f"Drift de las {top_n} variables más importantes (PSI contra 2019)", leyenda=False)
+        fig.update_layout(hovermode="closest")
+        fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)", zeroline=False)
+        datos.append("<div class='panel'>" + _html_fig(fig) +
+                     f"<p class='nota'>Ordenadas por importancia en el modelo A. PSI menor a {CFG['chequeos']['psi_vigilar']}: estable; "
+                     f"mayor a {CFG['chequeos']['psi_alerta']}: cambio fuerte. <b>rota</b> = vino casi toda en cero o vacía y se anuló ese mes.</p></div>")
+
+        conteo = ch.groupby(["mes", "estado"]).size().unstack(fill_value=0).reindex(columns=["rota", "faltante", "drift", "vigilar"], fill_value=0)
+        fig = go.Figure()
+        for est, color, nombre in (("rota", "#dc3c3d", "rotas"), ("faltante", "#f18a59", "faltantes"),
+                                   ("drift", "#fbb315", "drift fuerte"), ("vigilar", "#c2c2c2", "a vigilar")):
+            fig.add_trace(go.Bar(x=[str(c) for c in conteo.index], y=conteo[est], name=nombre, marker=dict(color=color),
+                                 hovertemplate="%{y} variables"))
+        _layout(fig, 300, "Cantidad de variables con problemas, por mes")
+        fig.update_layout(barmode="stack", bargap=0.35)
+        datos.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+
+        clientes = envios.drop_duplicates("mes")[["mes", "clientes"]]
+        clientes = clientes[clientes["mes"].isin(prod)]
+        if not clientes.empty:
+            fig = go.Figure(go.Bar(x=clientes["mes"].astype(str), y=clientes["clientes"], marker=dict(color="#84b9f3", cornerradius=4),
+                                   hovertemplate="%{y:,} clientes<extra></extra>"))
+            _layout(fig, 260, "Clientes en cada archivo", leyenda=False)
+            datos.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+
+        problemas = ch[ch["estado"].isin(["rota", "faltante", "drift"])].sort_values(["mes", "importancia_rank"], ascending=[False, True])
+        datos.append(_plegable("Detalle de variables rotas, faltantes o con drift",
+                               _tabla(problemas[["mes", "variable", "estado", "importancia_rank", "psi", "nulos", "nulos_ref", "ceros", "ceros_ref"]])))
+    else:
+        datos.append(_sin_datos("Sin chequeos todavía."))
+
+    # ---- pestaña Operación -----------------------------------------------------------------
+    oper = []
+    t = tiempos[tiempos["mes"].isin(prod)].copy()
+    if not t.empty:
         t["minutos"] = t["segundos"] / 60
-        fig = px.bar(t, x="mes", y="minutos", color="paso", title=f"Minutos por paso (límite {CFG['limite_minutos']})")
-        fig.add_hline(y=CFG["limite_minutos"], line_dash="dash", line_color="#c0392b")
-        fig.update_layout(xaxis_type="category")
-        s.append(_fig(fig, 340))
-    s.append("<h3>Archivos procesados</h3>" + _tabla(registro))
-    s.append("<h3>Modelos entrenados</h3>" + _tabla(modelos))
-    s.append("<h3>Todas las alertas</h3>" + _tabla(alertas, 200))
-    s.append("</section>")
-    partes.append("".join(s))
+        fig = go.Figure()
+        pasos = list(dict.fromkeys(t["paso"]))
+        tonos = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e", "#0b2a57"]
+        for i, p in enumerate(pasos):
+            g = t[t["paso"] == p]
+            fig.add_trace(go.Bar(x=g["mes"].astype(str), y=g["minutos"], name=p, marker=dict(color=tonos[i % len(tonos)]),
+                                 hovertemplate="%{y:.1f} min"))
+        fig.add_hline(y=limite, line=dict(color="#dc3c3d", dash="dash", width=1.5), annotation_text=f"límite {limite} min",
+                      annotation_position="top left")
+        _layout(fig, 340, "Minutos por paso y por mes")
+        fig.update_layout(barmode="stack", bargap=0.35)
+        fig.update_yaxes(range=[0, limite * 1.1])
+        oper.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+    if not alertas.empty:
+        conteo = alertas.groupby(["mes", "severidad"]).size().unstack(fill_value=0)
+        oper.append(_plegable(f"Todas las alertas ({len(alertas)})", _tabla(alertas)))
+    oper.append(_plegable("Archivos procesados", _tabla(registro)))
+    oper.append(_plegable("Modelos entrenados", _tabla(modelos)))
 
     if propia:
         con.close()
+
+    pestañas = [("resumen", "Resumen", resumen), ("estrategias", "Estrategias", estr),
+                ("datos", "Datos y drift", datos), ("operacion", "Operación", oper)]
+    botones = "".join(f"<button class='tab{' activa' if i == 0 else ''}' data-tab='{k}'>{n}</button>" for i, (k, n, _) in enumerate(pestañas))
+    cuerpos = "".join(f"<section id='{k}' class='pestana{' activa' if i == 0 else ''}'>{''.join(c)}</section>" for i, (k, _, c) in enumerate(pestañas))
+    leyenda_estr = " &middot; ".join(f"<span class='chip' style='background:{COLOR.get(k, '#999')}'></span><b>{k}</b> {html.escape(v['descripcion'])}"
+                                     for k, v in CFG["estrategias"].items())
+
     pagina = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pipeline de churn</title>
-<script>{plotly_js()}</script>
+<script>{get_plotlyjs()}</script>
 <style>
- body {{ font-family: system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 16px; color: #222; background: #fff; }}
- section {{ border-top: 1px solid #ddd; padding: 8px 0 24px; }}
- .nota {{ color: #555; font-size: 0.92em; }}
- .semaforo {{ display: inline-block; padding: 6px 16px; border-radius: 6px; font-weight: 700; color: #fff; }}
- .verde {{ background: #2e7d32; }} .amarillo {{ background: #f9a825; color: #222; }} .rojo {{ background: #c62828; }}
- table.tabla {{ border-collapse: collapse; font-size: 0.85em; margin: 8px 0; display: block; overflow-x: auto; }}
- table.tabla th, table.tabla td {{ padding: 4px 8px; border-bottom: 1px solid #eee; text-align: right; }}
- table.tabla th {{ background: #f5f5f5; }}
+ :root {{ --tinta: {TINTA}; --tinta2: {TINTA2}; --plano: #f9f9f9; --borde: rgba(11,11,11,0.10); }}
+ * {{ box-sizing: border-box; }}
+ body {{ font-family: {FUENTE}; margin: 0; background: var(--plano); color: var(--tinta); }}
+ header {{ background: #fff; border-bottom: 1px solid var(--borde); padding: 16px 24px; }}
+ header h1 {{ font-size: 20px; margin: 0 0 4px; }}
+ .sub {{ color: var(--tinta2); font-size: 13px; }}
+ main {{ max-width: 1200px; margin: 0 auto; padding: 16px 24px 48px; }}
+ .tarjetas {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 8px 0 16px; }}
+ .tarjeta {{ background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }}
+ .etq {{ font-size: 12px; color: var(--tinta2); text-transform: uppercase; letter-spacing: .03em; }}
+ .valor {{ font-size: 24px; font-weight: 650; margin: 4px 0; display: flex; align-items: center; gap: 8px; }}
+ .det {{ font-size: 12px; color: var(--tinta2); }}
+ .punto {{ width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }}
+ .tabs {{ display: flex; gap: 4px; border-bottom: 1px solid var(--borde); margin: 8px 0 16px; flex-wrap: wrap; }}
+ .tab {{ background: none; border: none; padding: 10px 14px; font: inherit; font-size: 14px; color: var(--tinta2); cursor: pointer; border-bottom: 2px solid transparent; }}
+ .tab.activa {{ color: var(--tinta); border-bottom-color: #257de0; font-weight: 600; }}
+ .pestana {{ display: none; }} .pestana.activa {{ display: block; }}
+ .panel {{ background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }}
+ .panel h3 {{ margin: 4px 0 8px; font-size: 15px; }}
+ .panel ul {{ margin: 0; padding-left: 20px; line-height: 1.6; }}
+ .nota {{ color: var(--tinta2); font-size: 13px; margin: 4px 0; }}
+ .vacio {{ background: #fff; border: 1px dashed #c2c2c2; border-radius: 10px; padding: 24px; color: var(--tinta2); margin-bottom: 16px; }}
+ .chip {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }}
+ details {{ background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 10px 16px; margin-bottom: 12px; }}
+ summary {{ cursor: pointer; font-weight: 600; font-size: 14px; }}
+ table.tabla {{ border-collapse: collapse; font-size: 12.5px; margin: 10px 0; display: block; overflow-x: auto; font-variant-numeric: tabular-nums; }}
+ table.tabla th, table.tabla td {{ padding: 4px 10px; border-bottom: 1px solid #eee; text-align: right; white-space: nowrap; }}
+ table.tabla th {{ background: #f5f5f5; position: sticky; top: 0; }}
+ code {{ font-size: 12px; background: #f1f1f1; padding: 1px 4px; border-radius: 4px; }}
 </style></head><body>
-<h1>Pipeline de churn: seguimiento mensual</h1>
-<p class="nota">Actualizado {datetime.now():%Y-%m-%d %H:%M}. Estrategias: {"; ".join(f"<b>{k}</b> {v['descripcion']}" for k, v in CFG['estrategias'].items())}.</p>
-{"".join(partes)}
+<header><h1>Pipeline de churn: seguimiento mensual</h1>
+<div class="sub">Actualizado {datetime.now():%d/%m/%Y %H:%M}{f" &middot; último mes procesado: <b>{mes}</b>" if mes else ""} &middot; {leyenda_estr}</div></header>
+<main>
+{cabecera}
+<nav class="tabs">{botones}</nav>
+{cuerpos}
+</main>
+<script>
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {{
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('activa', x === b));
+  document.querySelectorAll('.pestana').forEach(s => s.classList.toggle('activa', s.id === b.dataset.tab));
+  document.querySelectorAll('#' + b.dataset.tab + ' .js-plotly-plot').forEach(p => Plotly.Plots.resize(p));
+}}));
+</script>
 </body></html>"""
     P.reporte.mkdir(parents=True, exist_ok=True)
     tmp = P.reporte / "index.html.tmp"

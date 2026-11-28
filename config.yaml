@@ -41,11 +41,12 @@ estrategias:
     ranking: true
     ventana_meses: 6          # últimos meses con clase conocida
     fraccion_continua: 0.10   # undersampling de CONTINUA (todas las bajas entran)
-    semillas: [101737]
+    semillas: [101737, 303011, 602909]   # 3 semillas: el mes tarda ~4 de los 15 minutos
 
 decision:
   inicial: B                  # campeona hasta que haya ganancia real para comparar
   meses_comparacion: 2        # promedio de ganancia real de los últimos N meses etiquetados
+  margen_cambio: 0.02         # solo se cambia de campeona si la nueva gana por más de 2 % (ruido entre semillas ~1 %)
 
 chequeos:
   psi_vigilar: 0.10
