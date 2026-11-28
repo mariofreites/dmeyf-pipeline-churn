@@ -38,6 +38,9 @@ depende de la importancia de la variable en el baseline. Todos los umbrales est�
 
 ## Instalación (una vez por máquina)
 
+**Disco:** la imagen de la cátedra ocupa unos 62 GB del disco de arranque. Crear la VM con un disco de **150 GB o más**
+y verificar con `df -h ~` que queden al menos 10 GB libres antes del bootstrap.
+
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
 git clone https://github.com/mariofreites/dmeyf-pipeline-churn.git ~/dmeyf-pipeline-churn
@@ -52,11 +55,22 @@ uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga
 cd ~/dmeyf-pipeline-churn
 uv run churn watch            # deja mirando input/ cada 10 segundos (o `uv run churn run` para una sola pasada)
 cp ~/202007.csv input/        # en otra terminal: el pipeline lo detecta y arranca
-uv run churn serve --port 8080   # el reporte en http://<IP externa de la VM>:8080
+uv run churn serve               # imprime la dirección del reporte: http://<IP externa>:8080
 ```
 
-- Para ver el reporte en el puerto 80 (abierto en las VMs con "HTTP traffic"):
-  `sudo $(which python3) -m http.server 80 -d reporte`.
+### Ver el reporte
+
+En la imagen de la cátedra el puerto 80 está ocupado, por eso se usa el 8080. Hay que abrirlo en el firewall
+**una sola vez por proyecto de GCP** (desde Cloud Shell o cualquier máquina con `gcloud`):
+
+```bash
+gcloud compute firewall-rules create churn-reporte --allow tcp:8080 --source-ranges 0.0.0.0/0
+```
+
+O desde la consola: VPC network → Firewall → Create firewall rule, con "Targets: All instances in the network",
+"Source IPv4 ranges: 0.0.0.0/0" y "TCP: 8080". El reporte no tiene datos de clientes, solo métricas.
+Sin firewall: en la ventana SSH, "Download file" de `~/dmeyf-pipeline-churn/reporte/index.html` y abrirlo
+con doble clic (es un solo archivo que funciona sin internet).
 - Un archivo ya procesado se saltea. Para reprocesar desde un mes: `uv run churn reset --desde 202007`.
 - Para empezar de cero: `uv run churn reset --todo` y de nuevo `bootstrap`.
 - Si una corrida se corta a la mitad, queda el lock `data/.lock`: borrarlo y volver a correr.

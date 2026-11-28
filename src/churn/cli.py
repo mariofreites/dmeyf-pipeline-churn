@@ -75,7 +75,14 @@ def main():
     elif a.cmd == "serve":
         import functools, http.server
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(P.reporte))
-        print(f"Reporte en http://0.0.0.0:{a.port}/ (Ctrl+C para salir)")
+        ip = "IP_EXTERNA_DE_LA_VM"
+        try:  # en GCP la IP externa sale del servidor de metadata
+            from urllib.request import Request, urlopen
+            url = "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip"
+            ip = urlopen(Request(url, headers={"Metadata-Flavor": "Google"}), timeout=2).read().decode()
+        except Exception:
+            pass
+        print(f"Reporte en http://{ip}:{a.port}/ (Ctrl+C para salir). Si no carga, ver 'Ver el reporte' en el README.")
         http.server.ThreadingHTTPServer(("0.0.0.0", a.port), handler).serve_forever()
     elif a.cmd == "exportar":
         exportar(a.desde, a.hasta, a.carpeta)
