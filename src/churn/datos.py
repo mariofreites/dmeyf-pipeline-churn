@@ -112,28 +112,25 @@ def anuladas_por_mes(con):
 
 
 def calcular_variables(con, meses_salida):
-    """Escribe data/variables/<tipo>/<mes>.parquet para cada mes pedido (los lags salen del histórico)."""
+    """Escribe data/variables/<tipo>/<mes>.parquet para cada mes pedido (los lags salen del histórico).
+
+    Va de a un mes por vez (cada uno lee solo sus 2 meses previos): así DuckDB no necesita volcar a disco
+    las ventanas de un año entero, que llenaban el disco de la VM.
+    """
     disponibles = set(meses_historia())
-    necesarios = sorted({sumar(m, k) for m in meses_salida for k in (-2, -1, 0)} & disponibles)
-    faltan = [m for m in meses_salida if sumar(m, -1) not in disponibles or sumar(m, -2) not in disponibles]
-    for m in faltan:
-        alerta(con, m, "variables", "alta", "faltan meses previos en el histórico: los lags de este mes quedan vacíos")
-    archivos = [archivo_historia(m).as_posix() for m in necesarios]
     columnas = columnas_esperadas()
     anuladas = anuladas_por_mes(con)
-    for tipo, ranking in TIPOS.items():
-        destino = P.variables / tipo
-        destino.mkdir(parents=True, exist_ok=True)
-        tabla = con.sql(_sql_variables(archivos, meses_salida, columnas, ranking, anuladas)).to_arrow_table()
-        if hasattr(tabla, "read_all"):
-            tabla = tabla.read_all()
-        meses_col = tabla.column("foto_mes").to_numpy()
-        for m in meses_salida:
-            idx = np.flatnonzero(meses_col == m)
+    for m in meses_salida:
+        if sumar(m, -1) not in disponibles or sumar(m, -2) not in disponibles:
+            alerta(con, m, "variables", "alta", "faltan meses previos en el histórico: los lags de este mes quedan vacíos")
+        archivos = [archivo_historia(x).as_posix() for x in (sumar(m, -2), sumar(m, -1), m) if x in disponibles]
+        for tipo, ranking in TIPOS.items():
+            destino = P.variables / tipo
+            destino.mkdir(parents=True, exist_ok=True)
             tmp = destino / f"{m}.parquet.tmp"
-            pq.write_table(tabla.take(idx), tmp)
+            con.execute(f"COPY ({_sql_variables(archivos, [m], columnas, ranking, anuladas)}) "
+                        f"TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
             tmp.replace(destino / f"{m}.parquet")
-        del tabla
 
 
 def cargar_variables(tipo, meses, features=None):

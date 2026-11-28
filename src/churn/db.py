@@ -45,4 +45,4 @@ def get_meta(con, clave, default=None):
 
 def alerta(con, mes, paso, severidad, mensaje):
     con.execute("INSERT INTO alertas VALUES (?, ?, ?, ?)", [mes, paso, severidad, mensaje])
-    print(f"   [{severidad}] {paso}: {mensaje}", flush=True)
+    print(f"   {mes} [{severidad}] {paso}: {mensaje}", flush=True)
