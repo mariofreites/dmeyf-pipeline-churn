@@ -58,3 +58,6 @@ chequeos:
   top_importantes: 20         # una alerta sobre estas variables es de severidad alta
 
 limite_minutos: 15
+
+snapshot:            # copias de data/ y modelos/ (ver README, Snapshot)
+  carpeta: ~/buckets/b1/pipeline/snapshots
