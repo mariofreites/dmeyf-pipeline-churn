@@ -75,6 +75,30 @@ con doble clic (es un solo archivo que funciona sin internet).
 - Para empezar de cero: `uv run churn reset --todo` y de nuevo `bootstrap`.
 - Si una corrida se corta a la mitad, queda el lock `data/.lock`: borrarlo y volver a correr.
 
+## Snapshot
+
+Para no repetir el bootstrap (30–60 min) en cada VM, una persona lo corre y guarda una copia de `data/` y `modelos/`
+en el bucket. Las demás VMs la restauran en pocos minutos.
+
+```bash
+uv run churn snapshot guardar                  # nombre por defecto: AAAAMMDD_HHMM_<commit>_m<muestra>
+uv run churn snapshot guardar --nombre post_bootstrap
+uv run churn snapshot listar                   # snapshots disponibles, con commit, muestra y meses procesados
+uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forzar reemplaza data/ y modelos/,
+                                               # salvo data/meses_prueba/)
+```
+
+- La carpeta del bucket está en `config.yaml` (`snapshot.carpeta`). Para pruebas, usar otra carpeta en la
+  `config.yaml` de la carpeta de prueba, nunca la oficial.
+- `guardar` no corre si hay una corrida en curso (`data/.lock`), y bloquea el pipeline mientras arma la copia.
+  No incluye `data/meses_prueba/` ni los temporales.
+- Al lado de cada `.tar` queda un `.json` con el commit, el sha256 de `config.yaml`, la muestra y los meses procesados.
+  `restaurar` avisa si la `config.yaml` actual es distinta: si cambiaron estrategias o hiperparámetros, hay que
+  regenerar el snapshot.
+- **Solo una VM corre el pipeline con estado a la vez.** El bucket guarda copias, no la base viva: DuckDB admite un
+  solo escritor y el bucket montado no soporta bien escrituras parciales. Si otra VM sigue la operación, la que
+  terminó guarda un snapshot y la otra lo restaura con `--forzar`.
+
 ## Prueba completa 202001–202006
 
 ```bash

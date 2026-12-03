@@ -9,6 +9,9 @@
   uv run churn simular 202001 202006  copia esos meses de a uno en input/ y procesa cada uno
   uv run churn reset --desde 202003   borra lo procesado desde ese mes (para reprocesar)
   uv run churn reset --todo           borra todo (después hay que volver a correr bootstrap)
+  uv run churn snapshot guardar       copia data/ y modelos/ al bucket (en lugar de repetir el bootstrap)
+  uv run churn snapshot listar        muestra los snapshots del bucket
+  uv run churn snapshot restaurar X   trae el snapshot X a esta VM (--forzar si ya hay un pipeline)
 """
 import argparse
 import shutil
@@ -61,6 +64,10 @@ def main():
         e.add_argument("--carpeta", default=str(P.data / "meses_prueba"))
     r = sub.add_parser("reset"); g = r.add_mutually_exclusive_group(required=True)
     g.add_argument("--desde", type=int); g.add_argument("--todo", action="store_true")
+    sn = sub.add_parser("snapshot").add_subparsers(dest="accion", required=True)
+    sn.add_parser("guardar").add_argument("--nombre")
+    sr = sn.add_parser("restaurar"); sr.add_argument("nombre"); sr.add_argument("--forzar", action="store_true")
+    sn.add_parser("listar")
     a = ap.parse_args()
 
     from . import pipeline, reporte
@@ -90,3 +97,11 @@ def main():
         simular(a.desde, a.hasta, a.carpeta)
     elif a.cmd == "reset":
         pipeline.reset(desde=a.desde, todo=a.todo)
+    elif a.cmd == "snapshot":
+        from . import snapshot
+        if a.accion == "guardar":
+            snapshot.guardar(a.nombre)
+        elif a.accion == "restaurar":
+            snapshot.restaurar(a.nombre, a.forzar)
+        else:
+            snapshot.listar()
