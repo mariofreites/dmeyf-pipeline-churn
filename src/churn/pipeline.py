@@ -68,8 +68,11 @@ def bootstrap():
     datos.calcular_variables(con, rango(sumar(desde, 2), hasta))
 
     log("4/6 Entrenando las estrategias (puede tardar)")
-    etiquetados = [r[0] for r in con.execute("SELECT DISTINCT mes FROM clase ORDER BY mes").fetchall()]
+    etiquetados = etiquetados_con_variables(con)
     for nombre, e in todas().items():
+        if e.reentrena:  # se entrenan en el paso 6, una vez por mes puntuado, respetando el hueco de 2 meses
+            log(f"   {nombre}: {e.cfg['descripcion']} | se entrena en el paso 6")
+            continue
         meses = e.meses_entrenamiento(etiquetados)
         log(f"   {nombre}: {e.cfg['descripcion']} | meses {meses[0]}-{meses[-1]}")
         imp = e.entrenar(con, meses)
@@ -90,6 +93,11 @@ def bootstrap():
 
     log("6/6 Puntuando 201911 y 201912, para tener ganancia real desde que entra 202001")
     for m in (sumar(hasta, -1), hasta):
+        for nombre, e in todas().items():  # al puntuar m solo se conoce la clase hasta m-2
+            if e.reentrena:
+                meses = e.meses_entrenamiento(etiquetados_con_variables(con, hasta=sumar(m, -2)))
+                log(f"   {nombre}: entrenando con {meses[0]}-{meses[-1]} para puntuar {m}")
+                e.entrenar(con, meses)
         paso_scoring(con, m)
     con.close()
     reporte.generar()
@@ -152,13 +160,21 @@ def paso_variables(con, mes):
     datos.calcular_variables(con, [mes])
 
 
-def paso_reentreno(con, mes):
+def etiquetados_con_variables(con, hasta=None):
+    """Meses con clase y con variables calculadas (opcionalmente, solo hasta `hasta` inclusive)."""
     etiquetados = [r[0] for r in con.execute("SELECT DISTINCT mes FROM clase ORDER BY mes").fetchall()]
-    etiquetados = [m for m in etiquetados if (P.variables / "rank" / f"{m}.parquet").exists()]
+    return [m for m in etiquetados
+            if (P.variables / "rank" / f"{m}.parquet").exists() and (hasta is None or m <= hasta)]
+
+
+def paso_reentreno(con, mes):
+    etiquetados = etiquetados_con_variables(con)
     for nombre, e in todas().items():
         if not e.reentrena:
             continue
         meses = e.meses_entrenamiento(etiquetados)
+        assert all(x <= sumar(mes, -2) for x in meses), \
+            f"{nombre}: entrenaría con {meses} para puntuar {mes}, pero solo se conoce la clase hasta {sumar(mes, -2)}"
         actual = e.meta_actual()
         if actual and actual["meses"] == meses:
             log(f"   {nombre}: no hay meses etiquetados nuevos, sigue el modelo {meses[0]}-{meses[-1]}")

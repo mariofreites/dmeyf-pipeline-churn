@@ -25,9 +25,13 @@ decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
 
 | | Variables | ¿Reentrena? | Para qué |
 |---|---|---|---|
-| A | lags y deltas (baseline tal cual) | No, 201903–201910 | control: muestra cómo se degrada un modelo fijo |
-| C | lags y deltas con montos rankeados por mes | No, 201903–201910 | cuánto aporta el ranking contra la inflación |
+| A | lags y deltas (baseline tal cual) | No, 201903–201909 | control: muestra cómo se degrada un modelo fijo |
+| C | lags y deltas con montos rankeados por mes | No, 201903–201909 | cuánto aporta el ranking contra la inflación |
 | B | lags y deltas con montos rankeados por mes | Sí, últimos 6 meses con clase, todas las bajas y 10 % de CONTINUA | cuánto aporta reentrenar |
+
+Todas respetan el hueco de 2 meses de la clase: para puntuar el mes m solo se entrena con meses ≤ m-2. Por eso las
+congeladas terminan en 201909 (lo primero que puntúan es 201911) y, en el bootstrap, B se entrena dos veces:
+con 201904–201909 antes de puntuar 201911 y con 201905–201910 antes de puntuar 201912.
 
 **Decisión:** hasta que hay ganancia real manda B; después, la de mayor ganancia real promedio en los últimos
 2 meses con clase. **Corte:** se envía a la misma proporción de clientes que el baseline en 201910 (4322 envíos, 3,2 %).

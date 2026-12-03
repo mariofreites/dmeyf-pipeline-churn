@@ -23,7 +23,7 @@ modelo:              # hiperparámetros del baseline (dmeyf-experimentos-colabor
     feature_fraction: 0.7567603174345078
     bagging_fraction: 0.6298115793636012
   filas_baseline: 506871   # filas de 201903-201906, donde se eligió min_data_in_leaf (se escala a cada entrenamiento)
-  meses_congelado: [201903, 201910]   # entrenamiento de las estrategias congeladas
+  meses_congelado: [201903, 201909]   # congeladas: hasta 201909 para respetar el hueco de 2 meses al puntuar 201911
   positivos: [BAJA+1, BAJA+2]
 
 estrategias:
