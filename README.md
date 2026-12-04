@@ -77,7 +77,25 @@ Sin firewall: en la ventana SSH, "Download file" de `~/dmeyf-pipeline-churn/repo
 con doble clic (es un solo archivo que funciona sin internet).
 - Un archivo ya procesado se saltea. Para reprocesar desde un mes: `uv run churn reset --desde 202007`.
 - Para empezar de cero: `uv run churn reset --todo` y de nuevo `bootstrap`.
-- Si una corrida se corta a la mitad, queda el lock `data/.lock`: borrarlo y volver a correr.
+- Si una corrida se corta a la mitad (Ctrl+C, VM apagada), el lock `data/.lock` se libera solo en la próxima
+  corrida y el mes cortado se vuelve a procesar entero.
+
+### Archivos raros en input/
+
+| Qué llega | Qué hace el pipeline |
+|---|---|
+| Un mes ya procesado | Lo saltea (para reprocesar: `reset --desde <mes>`) |
+| Un mes anterior al último procesado | Lo saltea y explica cómo incorporarlo (`reset --desde <mes>` y volver a copiar los siguientes) |
+| Un mes salteado (llega 202009 sin 202008) | Lo procesa, con alerta alta: los lags quedan incompletos |
+| Nombre que no es `<yyyymm>.csv` (`churn_202007.csv`, `202013.csv`) | Lo ignora y lo avisa |
+| Un archivo que se está copiando (`watch`) | Espera a que no cambie por 5 segundos |
+| Separado por `;` o tabs | Detecta el separador y lo procesa, con alerta |
+| Columnas faltantes, sobrantes o en otro orden | Procesa: faltantes quedan nulas (alerta), sobrantes se ignoran |
+| `numero_de_cliente` repetido o no numérico | Deja la primera fila / descarta la fila, con alerta |
+| Vacío, solo encabezado, sin encabezado o sin `numero_de_cliente` | Falla con un mensaje claro, sin salida a medias. Se arregla el archivo y se reintenta |
+
+Si un mes falla, `watch` no lo reintenta en loop: espera a que se reemplace el archivo (o a `uv run churn run`).
+Todo esto está cubierto por pruebas automáticas (ver [Pruebas](#pruebas)).
 
 ## Snapshot
 
@@ -112,6 +130,20 @@ uv run churn simular 202001 202006    # exporta esos meses del dataset (sin clas
 Prueba rápida con el 5 % de los clientes (unos minutos en total): anteponer `CHURN_MUESTRA=0.05` a `bootstrap` y a
 `simular`, en una carpeta separada (cambia los datos guardados).
 
+## Pruebas
+
+`tests/` corre el pipeline de verdad con cada archivo raro de la tabla de arriba, sobre copias descartables de un
+pipeline con el 5 % de los clientes (no toca el de producción). Preparar la base una vez y correr:
+
+```bash
+mkdir ~/prueba_base && cp config.yaml ~/prueba_base/
+CHURN_HOME=~/prueba_base CHURN_MUESTRA=0.05 uv run churn bootstrap
+CHURN_HOME=~/prueba_base CHURN_MUESTRA=0.05 uv run churn exportar 202001 202002
+CHURN_PRUEBA_BASE=~/prueba_base uv run pytest -v      # unos minutos
+```
+
+Correrlas antes de mergear un cambio al pipeline.
+
 ## Estructura
 
 ```
@@ -123,4 +155,5 @@ src/churn/chequeos.py  calidad de datos y drift
 src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla en config.yaml)
 src/churn/ganancia.py  ganancia, corte y métricas
 src/churn/reporte.py   reporte HTML
+tests/                 pruebas con archivos raros en input/
 ```

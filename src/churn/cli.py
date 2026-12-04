@@ -105,3 +105,7 @@ def main():
             snapshot.restaurar(a.nombre, a.forzar)
         else:
             snapshot.listar()
+
+
+if __name__ == "__main__":
+    main()
