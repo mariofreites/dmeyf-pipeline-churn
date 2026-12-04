@@ -110,10 +110,30 @@ def bootstrap():
 def paso_ingesta(con, mes, ruta):
     """Lee el CSV, controla columnas, ids y mes, y lo guarda en el histórico."""
     esperadas = datos.columnas_esperadas()
-    con.execute(f"CREATE OR REPLACE TEMP TABLE nuevo AS SELECT * FROM read_csv('{Path(ruta).as_posix()}', header = true, sep = ',', sample_size = -1)")
+    if Path(ruta).stat().st_size == 0:
+        raise RuntimeError(f"{Path(ruta).name} está vacío (¿se copió a medias?)")
+    leer = f"read_csv('{Path(ruta).as_posix()}', header = true, sample_size = -1"
+    con.execute(f"CREATE OR REPLACE TEMP TABLE nuevo AS SELECT * FROM {leer}, sep = ',')")
     columnas = [r[0] for r in con.execute("DESCRIBE nuevo").fetchall()]
+    if len(columnas) == 1:  # la consigna dice ',', pero si vino con ';' o tabs se detecta el separador
+        con.execute(f"CREATE OR REPLACE TEMP TABLE nuevo AS SELECT * FROM {leer})")
+        columnas = [r[0] for r in con.execute("DESCRIBE nuevo").fetchall()]
+        if len(columnas) > 1:
+            alerta(con, mes, "ingesta", "media", "el archivo no está separado por ',': se detectó el separador solo")
     if "numero_de_cliente" not in columnas:
-        raise RuntimeError("el archivo no tiene numero_de_cliente: no se puede identificar a nadie")
+        sin_encabezado = all(re.fullmatch(r"column\d+", c) for c in columnas)
+        raise RuntimeError("el archivo no tiene encabezado" if sin_encabezado else
+                           f"el archivo no tiene numero_de_cliente (columnas: {', '.join(columnas[:5])}...): "
+                           "no se puede identificar a nadie")
+    tipos = dict(con.execute(f"SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_parquet('{datos.archivo_historia(datos.meses_historia()[0]).as_posix()}'))").fetchall())
+    tipo_id = tipos.get("numero_de_cliente", "DOUBLE")
+    invalidos = con.execute(f"SELECT count(*) FROM nuevo WHERE TRY_CAST(numero_de_cliente AS {tipo_id}) IS NULL").fetchone()[0]
+    total = con.execute("SELECT count(*) FROM nuevo").fetchone()[0]
+    if total == invalidos:
+        raise RuntimeError("el archivo no tiene filas con numero_de_cliente válido" if total else "el archivo no tiene filas")
+    if invalidos:
+        alerta(con, mes, "ingesta", "media", f"{invalidos} filas sin numero_de_cliente válido: se descartan")
+        con.execute(f"DELETE FROM nuevo WHERE TRY_CAST(numero_de_cliente AS {tipo_id}) IS NULL")
     if "foto_mes" in columnas:
         otros = con.execute(f"SELECT DISTINCT foto_mes FROM nuevo WHERE foto_mes <> {mes}").fetchall()
         if otros:
@@ -128,13 +148,12 @@ def paso_ingesta(con, mes, ruta):
     duplicados = con.execute("SELECT count(*) - count(DISTINCT numero_de_cliente) FROM nuevo").fetchone()[0]
     if duplicados:
         alerta(con, mes, "ingesta", "media", f"{duplicados} clientes repetidos: se deja la primera fila")
-    tipos = dict(con.execute(f"SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_parquet('{datos.archivo_historia(datos.meses_historia()[0]).as_posix()}'))").fetchall())
     select = ", ".join(
         (f'TRY_CAST("{c}" AS {tipos.get(c, "DOUBLE")}) AS "{c}"' if c in columnas else f'CAST(NULL AS {tipos.get(c, "DOUBLE")}) AS "{c}"')
         for c in esperadas)
     destino = datos.archivo_historia(mes)
     con.execute(f"""COPY (
-        SELECT CAST(numero_de_cliente AS {tipos.get('numero_de_cliente', 'DOUBLE')}) AS numero_de_cliente, {mes} AS foto_mes, {select}
+        SELECT CAST(numero_de_cliente AS {tipo_id}) AS numero_de_cliente, {mes} AS foto_mes, {select}
         FROM nuevo QUALIFY row_number() OVER (PARTITION BY numero_de_cliente) = 1 ORDER BY numero_de_cliente
     ) TO '{destino.with_suffix(".tmp").as_posix()}' (FORMAT parquet)""")
     destino.with_suffix(".tmp").replace(destino)
@@ -269,6 +288,7 @@ def procesar_mes(con, ruta):
     inicio_archivo = datetime.fromtimestamp(Path(ruta).stat().st_mtime)
     t_total = time.perf_counter()
     log(f"=== {mes} ===")
+    con.execute("DELETE FROM tiempos WHERE mes = ?", [mes])  # si es un reintento, que no se sumen los tiempos viejos
     con.execute("INSERT INTO registro VALUES (?, ?, NULL, now(), NULL, 'en curso', NULL)", [mes, Path(ruta).name])
     try:
         for nombre, funcion in PASOS:
@@ -298,29 +318,64 @@ def procesar_mes(con, ruta):
         raise
 
 
-def pendientes(con):
+def pendientes(con, estable_segundos=0):
+    """Clasifica los archivos de input/. Devuelve (nuevos, repetidos, atrasados, copiando, ignorados)."""
     procesados = {r[0] for r in con.execute("SELECT mes FROM registro WHERE estado IN ('ok', 'bootstrap')").fetchall()}
-    archivos = sorted(p for p in P.input.glob("*.csv") if PATRON.match(p.name))
-    nuevos, repetidos = [], []
-    for p in archivos:
-        (repetidos if int(p.stem) in procesados else nuevos).append(p)
-    return nuevos, repetidos
+    ultimo = max(procesados, default=0)
+    nuevos, repetidos, atrasados, copiando, ignorados = [], [], [], [], []
+    for p in sorted(P.input.iterdir()):
+        if p.name.startswith(".") or p.is_dir():
+            continue
+        if not PATRON.match(p.name) or not 1 <= int(p.stem) % 100 <= 12:
+            ignorados.append(p)
+        elif int(p.stem) in procesados:
+            repetidos.append(p)
+        elif int(p.stem) < ultimo:  # llegó después de un mes posterior: los lags de ese mes ya se calcularon sin él
+            atrasados.append(p)
+        elif estable_segundos and time.time() - p.stat().st_mtime < estable_segundos:
+            copiando.append(p)
+        else:
+            nuevos.append(p)
+    return nuevos, repetidos, atrasados, copiando, ignorados
 
 
-def run():
+def tomar_lock():
+    """Evita dos corridas a la vez. Si el lock quedó de una corrida que murió (VM apagada, Ctrl+C), lo libera."""
+    if P.lock.exists():
+        try:
+            pid = int(P.lock.read_text().strip())
+            os.kill(pid, 0)
+            vivo = pid != os.getpid()
+        except (ValueError, ProcessLookupError):
+            vivo = False
+        except PermissionError:
+            vivo = True
+        if vivo:
+            raise SystemExit(f"Hay otra corrida en curso (proceso {pid}). Si no es así, borrar {P.lock}")
+        log(f"Había un lock de una corrida que ya no existe: se libera")
+    P.lock.write_text(str(os.getpid()))
+
+
+def run(estable_segundos=0, avisar=True):
     """Procesa, en orden de mes, cada CSV de input/ que todavía no se procesó."""
     if not P.db.exists():
         raise SystemExit("Falta el bootstrap: uv run churn bootstrap")
-    if P.lock.exists():
-        raise SystemExit(f"Hay otra corrida en curso (o quedó colgada: borrar {P.lock})")
-    P.lock.write_text(str(os.getpid()))
+    tomar_lock()
     try:
         con = conectar()
-        nuevos, repetidos = pendientes(con)
-        for p in repetidos:
-            log(f"{p.name} ya fue procesado: se saltea (para reprocesarlo: uv run churn reset --desde {p.stem})")
+        nuevos, repetidos, atrasados, copiando, ignorados = pendientes(con, estable_segundos)
+        if avisar:
+            for p in repetidos:
+                log(f"{p.name} ya fue procesado: se saltea (para reprocesarlo: uv run churn reset --desde {p.stem})")
+            for p in atrasados:
+                log(f"{p.name} es anterior al último mes procesado: se saltea. Para incorporarlo: "
+                    f"uv run churn reset --desde {p.stem} y volver a copiar los meses siguientes")
+            for p in ignorados:
+                log(f"{p.name} no tiene el formato <yyyymm>.csv: se ignora")
+        for p in copiando:
+            log(f"{p.name} se está copiando: se procesa cuando termine")
         con.execute("DELETE FROM registro WHERE estado LIKE 'error%' OR estado = 'en curso'")
-        if not nuevos:
+        if not nuevos and not copiando and avisar:
             log("No hay archivos nuevos en input/")
         for p in nuevos:
             procesar_mes(con, p)
@@ -329,15 +384,22 @@ def run():
         P.lock.unlink(missing_ok=True)
 
 
-def watch(intervalo=10):
+def watch(intervalo=10, estable_segundos=5):
     log(f"Mirando {P.input} cada {intervalo} s (Ctrl+C para salir)")
+    vistos, con_error = None, None
     while True:
-        try:
-            run()
-        except SystemExit as e:
-            log(e)
-        except Exception as e:  # el error ya quedó registrado; se sigue mirando
-            log(f"ERROR: {e}")
+        actuales = sorted((p.name, p.stat().st_mtime) for p in P.input.iterdir())
+        if actuales != con_error:  # si falló un archivo, se reintenta recién cuando cambie algo en input/
+            try:
+                run(estable_segundos, avisar=actuales != vistos)  # los avisos se repiten solo si cambió input/
+                con_error = None
+            except SystemExit as e:
+                log(e)
+            except Exception as e:  # el error ya quedó registrado en el reporte
+                log(f"ERROR: {e}")
+                log("Se reintenta cuando se reemplace el archivo o se agregue otro (o con `uv run churn run`)")
+                con_error = actuales
+            vistos = actuales
         time.sleep(intervalo)
 
 
