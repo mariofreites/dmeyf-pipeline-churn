@@ -20,7 +20,9 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def carpeta():
-    return Path(CFG.get("snapshot", {}).get("carpeta", "~/buckets/b1/pipeline/snapshots")).expanduser()
+    """config.yaml snapshot.carpeta, o CHURN_SNAPSHOTS (por ejemplo, en una VM sin bucket: CHURN_SNAPSHOTS=~/snapshots)."""
+    defecto = CFG.get("snapshot", {}).get("carpeta", "~/buckets/b1/pipeline/snapshots")
+    return Path(os.environ.get("CHURN_SNAPSHOTS", defecto)).expanduser()
 
 
 def _git(*args):

@@ -104,6 +104,50 @@ con doble clic (es un solo archivo que funciona sin internet).
 Si un mes falla, `watch` no lo reintenta en loop: espera a que se reemplace el archivo (o a `uv run churn run`).
 Todo esto está cubierto por pruebas automáticas (ver [Pruebas](#pruebas)).
 
+## Día de clase (10/12)
+
+Guía para que cualquiera del grupo opere. La VM oficial es `desktop-jr`, que ya tiene procesados 202001–202006.
+
+**El día anterior (10 minutos)**
+
+```bash
+cd ~/dmeyf-pipeline-churn
+git checkout main && git pull && uv sync
+df -h ~                                        # que queden más de 10 GB libres
+ls output/                                     # churn_202001.csv ... churn_202006.csv
+CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006   # copia para volver atrás
+```
+
+**En clase**
+
+1. Prender la VM y abrir SSH. Dejar el pipeline mirando `input/` dentro de tmux, así no se corta si se cierra la ventana:
+   ```bash
+   tmux new -s churn
+   cd ~/dmeyf-pipeline-churn && uv run churn watch
+   ```
+   Ctrl+b, después c, abre otra pestaña de tmux. Ahí: `cd ~/dmeyf-pipeline-churn && uv run churn serve` (reporte).
+   Ctrl+b, después d, sale sin cortar nada; `tmux attach -t churn` vuelve.
+2. Subir el archivo de la cátedra (en la ventana SSH: "Upload file", queda en `~`) y copiarlo **de a uno**:
+   `cp ~/202007.csv ~/dmeyf-pipeline-churn/input/`
+3. En la pestaña de `watch` aparece `=== 202007 ===` y, unos 5 minutos después, `=== 202007 listo en X min ===`.
+4. Mirar `output/churn_202007.csv` y el reporte (pestaña Resumen: alertas del mes y campeona elegida).
+5. Recién entonces copiar el mes siguiente.
+
+**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12): 202001 5,4 min · 202002 4,7 · 202003 6,8 ·
+202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min.
+
+**Si algo sale mal**
+
+| Qué pasa | Qué hacer |
+|---|---|
+| El mes falla (mensaje `ERROR`) | Leer el mensaje (también queda como alerta en el reporte), corregir o volver a copiar el archivo: `watch` lo reintenta solo |
+| Se cortó la VM o la conexión a mitad de un mes | Prender, `tmux attach -t churn` o volver a lanzar `watch`: el lock se libera solo y el mes cortado se procesa de nuevo |
+| Se copió un mes equivocado o hay que rehacerlo | `uv run churn reset --desde 202008` y volver a copiar desde ese mes |
+| Quedó todo inconsistente | `CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot restaurar post_202006 --forzar` y volver a copiar 202007 en adelante |
+| El reporte no carga en el navegador | Bajar `reporte/index.html` con "Download file" y abrirlo con doble clic |
+
+Qué hace el pipeline con archivos mal formados está en [Archivos raros en input/](#archivos-raros-en-input).
+
 ## Snapshot
 
 Para no repetir el bootstrap (30–60 min) en cada VM, una persona lo corre y guarda una copia de `data/` y `modelos/`
@@ -117,7 +161,8 @@ uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forza
                                                # salvo data/meses_prueba/)
 ```
 
-- La carpeta del bucket está en `config.yaml` (`snapshot.carpeta`). Para pruebas, usar otra carpeta en la
+- La carpeta del bucket está en `config.yaml` (`snapshot.carpeta`); en una VM sin bucket, anteponer
+  `CHURN_SNAPSHOTS=~/snapshots` (carpeta local). Para pruebas, usar otra carpeta en la
   `config.yaml` de la carpeta de prueba, nunca la oficial.
 - `guardar` no corre si hay una corrida en curso (`data/.lock`), y bloquea el pipeline mientras arma la copia.
   No incluye `data/meses_prueba/` ni los temporales.
