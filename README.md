@@ -177,7 +177,8 @@ uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forza
 
 Sirve para probar mejoras del modelo (ventana, positivos, undersampling, semillas, tipo de variables, cortes) **sin usar
 etiquetas de 2020**, con el mismo código de entrenamiento que el pipeline (`entrenar_modelos` en `estrategias.py`).
-Hace falta un bootstrap hecho (o un snapshot restaurado): usa `data/variables/` y la tabla `clase`, y no toca el resto.
+Hace falta un bootstrap hecho (o un snapshot restaurado): usa `data/variables/`, la tabla `clase` y la proporción de envíos del bootstrap (`meta`), y no toca el resto
+(abre `data/pipeline.duckdb` solo para leer y escribe en `data/lab.duckdb`).
 
 ```bash
 uv run churn lab experimentos/baseline_fiel.yaml               # todos los experimentos del archivo
@@ -195,7 +196,8 @@ meses etiquetados ≤ `t-2` (o con `meses_train` fijos), se puntúa `t` y se mid
 - **curva:** lo que maximiza la curva de ganancia suavizada (media móvil de 501) en el mes `t-2`, calculada con las
   predicciones del modelo que se entrenó para puntuar `t-2` (meses ≤ `t-4`), no con el modelo de `t`: ese modelo ya vio
   `t-2` al entrenar y su curva ahí sería optimista. Se aplica como proporción de clientes (`curva_envios: fraccion`) o
-  como cantidad absoluta (`absoluto`, como hace el baseline). Para los primeros meses no existe ese modelo y queda vacío.
+  como cantidad absoluta (`absoluto`, como hace el baseline). Queda vacío si ese modelo no existe: en los primeros meses (`t-4` < 201903) o, con `meses_train`
+  fijos, si esos meses llegan más allá de `t-4`.
 
 La predicción del `ensamble` es el promedio de las probabilidades de las semillas.
 
@@ -204,6 +206,7 @@ La predicción del `ensamble` es el promedio de las probabilidades de las semill
 | Campo | Qué es | Por defecto |
 |---|---|---|
 | `nombre` | identifica el experimento (`--solo`) | obligatorio |
+| `descripcion` | texto libre (no se guarda ni entra en el hash) | |
 | `tipo` | variables `crudo` o `rank` | `crudo` |
 | `positivos` | clases positivas al entrenar (la ganancia siempre se mide sobre BAJA+2) | los de `config.yaml` |
 | `ventana_meses` o `meses_train` | últimos N meses etiquetados (1 a 6), o meses fijos (uno de los dos) | obligatorio |
@@ -218,13 +221,16 @@ La predicción del `ensamble` es el promedio de las probabilidades de las semill
 **Resultados.** `data/lab.duckdb`, tabla `experimentos`: una fila por experimento, mes y semilla (y una `ensamble`) con
 el hash de la configuración, el commit, la muestra, las filas y los meses de entrenamiento, la ganancia con el corte fijo
 y con el de la curva (y sus envíos), la ganancia óptima y sus envíos, el AUC y los segundos (en una semilla suelta son
-el promedio del total). Volver a correr un experimento con la misma configuración reemplaza sus filas.
+el promedio del total). Volver a correr un experimento con la misma configuración y la misma muestra reemplaza sus filas. Ojo: el hash no
+incluye los `hiperparametros` globales ni `filas_baseline` de `config.yaml`; si se cambian, conviene cambiar el `nombre`.
 `lab/resultados.csv` resume cada experimento: media (del ensamble y de las semillas sueltas), desvío entre meses y desvío
 entre semillas, para cada corte. Ganancias en millones. **Decidir siempre por la media de varios meses y semillas, nunca
-por un mes**: el ruido entre semillas es de unos ±3 M. Con `CHURN_MUESTRA` las ganancias escalan con la muestra.
+por un mes**: el ruido entre semillas es de unos ±3 M. Con `CHURN_MUESTRA` las ganancias escalan con la muestra, pero el **corte de la curva no es comparable**: la media
+móvil sigue siendo de 501 posiciones y, con el 5 %, es más ancha que el corte (unos 220 envíos), así que lo corre hacia
+arriba. Usar la muestra solo para probar que corre; los números, con el 100 %.
 
 `baseline_fiel` replica el baseline de la cátedra (entrena 201903–201906, evalúa 201910 con el corte elegido en 201908,
-10 semillas). Con el 100 % de los clientes se espera una media cercana a **278,9 M** (±2,9 M); si difiere mucho,
+10 semillas). Con el 100 % de los clientes se espera que `media_semillas_curva` quede cerca de **278,9 M** (±2,9 M); si difiere mucho,
 revisar primero que el pipeline anula variables rotas de 201905 y 201910 y que los lags salen de los 3 últimos archivos.
 
 ## Prueba completa 202001–202006
