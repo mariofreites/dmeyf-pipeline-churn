@@ -218,10 +218,11 @@ def elegir_campeona(con):
     n = CFG["decision"]["meses_comparacion"]
     m = con.execute("SELECT mes, estrategia, ganancia FROM metricas").df()
     estrategias = list(CFG["estrategias"])
-    if m.empty:
-        return CFG["decision"]["inicial"], "todavía no hay ganancia real: se usa la estrategia inicial"
+    m = m[m["estrategia"].isin(estrategias)]
     completos = m.groupby("mes")["estrategia"].nunique()
     meses = sorted(completos[completos == len(estrategias)].index)[-n:]
+    if not meses:  # sin clase todavía, o una estrategia nueva que aún no tiene ganancia real en ningún mes
+        return CFG["decision"]["inicial"], "todavía no hay ganancia real de todas las estrategias: se usa la inicial"
     prom = m[m["mes"].isin(meses)].groupby("estrategia")["ganancia"].mean().sort_values(ascending=False)
     detalle = ", ".join(f"{k} {v:.1f}" for k, v in prom.items())
     periodo = f"{meses[0]}-{meses[-1]}" if meses[0] != meses[-1] else f"{meses[0]}"
@@ -288,7 +289,11 @@ def procesar_mes(con, ruta):
     inicio_archivo = datetime.fromtimestamp(Path(ruta).stat().st_mtime)
     t_total = time.perf_counter()
     log(f"=== {mes} ===")
-    con.execute("DELETE FROM tiempos WHERE mes = ?", [mes])  # si es un reintento, que no se sumen los tiempos viejos
+    # Si es un reintento de un mes que falló a la mitad, se borra lo que dejó el intento anterior: si no, los chequeos
+    # quedan duplicados (y el reporte no se puede armar) y la alerta del fallo marca el mes como "Revisar".
+    for tabla in ("tiempos", "chequeos", "anuladas", "alertas", "predicciones", "decisiones"):
+        con.execute(f"DELETE FROM {tabla} WHERE mes = ?", [mes])
+    con.execute("DELETE FROM clase WHERE mes >= ?", [sumar(mes, -2)])  # se recalcula en el paso 3 con el archivo nuevo
     con.execute("INSERT INTO registro VALUES (?, ?, NULL, now(), NULL, 'en curso', NULL)", [mes, Path(ruta).name])
     try:
         for nombre, funcion in PASOS:
@@ -410,6 +415,10 @@ def reset(desde=None, todo=False):
             shutil.rmtree(p, ignore_errors=True)
         log("Pipeline borrado. Siguiente: uv run churn bootstrap")
         return
+    fin_bootstrap = CFG["datos"]["meses_bootstrap"][1]
+    if desde <= fin_bootstrap:
+        raise SystemExit(f"reset --desde {desde} borraría meses del bootstrap (hasta {fin_bootstrap}). "
+                         f"Para rehacer el bootstrap: uv run churn reset --todo")
     con = conectar()
     for tabla in ("registro", "chequeos", "anuladas", "alertas", "predicciones", "decisiones", "tiempos"):
         con.execute(f"DELETE FROM {tabla} WHERE mes >= ?", [desde])
