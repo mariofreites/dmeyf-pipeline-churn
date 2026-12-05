@@ -12,6 +12,7 @@
   uv run churn snapshot guardar       copia data/ y modelos/ al bucket (en lugar de repetir el bootstrap)
   uv run churn snapshot listar        muestra los snapshots del bucket
   uv run churn snapshot restaurar X   trae el snapshot X a esta VM (--forzar si ya hay un pipeline)
+  uv run churn lab experimentos/baseline_fiel.yaml [--solo nombre]   laboratorio walk-forward con 2019 (ver README)
 """
 import argparse
 import shutil
@@ -68,6 +69,7 @@ def main():
     sn.add_parser("guardar").add_argument("--nombre")
     sr = sn.add_parser("restaurar"); sr.add_argument("nombre"); sr.add_argument("--forzar", action="store_true")
     sn.add_parser("listar")
+    lb = sub.add_parser("lab"); lb.add_argument("experimentos"); lb.add_argument("--solo")
     a = ap.parse_args()
 
     from . import pipeline, reporte
@@ -97,6 +99,12 @@ def main():
         simular(a.desde, a.hasta, a.carpeta)
     elif a.cmd == "reset":
         pipeline.reset(desde=a.desde, todo=a.todo)
+    elif a.cmd == "lab":
+        from . import lab
+        try:
+            print(lab.correr(a.experimentos, a.solo).T.to_string())
+        except lab.ErrorLab as ex:
+            raise SystemExit(f"Error en el laboratorio: {ex}")
     elif a.cmd == "snapshot":
         from . import snapshot
         if a.accion == "guardar":
