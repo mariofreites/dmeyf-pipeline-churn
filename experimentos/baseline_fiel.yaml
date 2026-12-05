@@ -1,0 +1,12 @@
+# Réplica del baseline de la cátedra (bo048) con el código de entrenamiento del pipeline.
+# Esperado con el 100 % de los clientes: ganancia media de las semillas cerca de 278,9 M (±2,9 M) en 201910.
+# Si difiere mucho, revisar primero: (1) el pipeline anula variables rotas de 201905 y 201910,
+# (2) los lags salen de los 3 últimos archivos.
+nombre: baseline_fiel
+descripcion: Baseline bo048, entrena 201903-201906 y evalúa 201910 con el corte elegido en 201908 (cantidad absoluta)
+tipo: crudo
+positivos: [BAJA+1, BAJA+2]
+meses_train: [201903, 201904, 201905, 201906]
+meses_evaluacion: [201910]
+curva_envios: absoluto        # el baseline aplica en 201910 la cantidad de envíos elegida en 201908
+semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376]
