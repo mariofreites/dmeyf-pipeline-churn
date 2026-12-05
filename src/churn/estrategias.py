@@ -6,6 +6,7 @@
 `ranking` elige qué variables usa: "crudo" (lags y deltas) o "rank" (montos rankeados dentro del mes).
 Para agregar una estrategia alcanza con sumarla a config.yaml (o escribir otra clase con esta interfaz).
 """
+import hashlib
 import json
 import time
 from datetime import datetime
@@ -58,19 +59,29 @@ class Estrategia:
             raise RuntimeError(f"{self.nombre}: hay filas sin clase en {meses}")
         y = ids["clase_ternaria"].isin(CFG["modelo"]["positivos"]).to_numpy()
 
-        filas = np.arange(len(y))
         fraccion = self.cfg.get("fraccion_continua")
-        if fraccion:
-            rng = np.random.default_rng(self.semillas[0])
-            continua = (ids["clase_ternaria"] == "CONTINUA").to_numpy()
-            filas = filas[~continua | (rng.random(len(y)) < fraccion)]
-
+        continua = (ids["clase_ternaria"] == "CONTINUA").to_numpy()
         version = self.dir / f"v{datetime.now():%Y%m%d_%H%M%S}_{meses[-1]}"
         version.mkdir(parents=True, exist_ok=True)
-        dtrain = lgb.Dataset(X[filas], label=y[filas].astype(np.float32), feature_name=features,
-                             params={"max_bin": 31, "feature_pre_filter": False, "verbose": -1}, free_raw_data=True)
+        # Dataset completo, una sola vez. Con undersampling cada semilla toma un subset distinto;
+        # sin undersampling se entrena directo sobre el Dataset completo.
+        dtrain = lgb.Dataset(X, label=y.astype(np.float32), feature_name=features,
+                             params={"max_bin": 31, "feature_pre_filter": False, "verbose": -1},
+                             free_raw_data=not fraccion)
+        dtrain.construct()
         importancia = np.zeros(len(features))
+        filas_por_semilla = {}
         for s in self.semillas:
+            if fraccion:
+                # todas las bajas + una fracción de CONTINUA, con un sorteo propio de cada semilla
+                rng = np.random.default_rng(s)
+                filas = np.sort(np.flatnonzero(~continua | (rng.random(len(y)) < fraccion)))
+                dtrain_s = dtrain.subset(filas)
+            else:
+                filas = np.arange(len(y))
+                dtrain_s = dtrain
+            filas_por_semilla[str(s)] = {"filas": int(len(filas)),
+                                         "hash": hashlib.sha1(filas.astype(np.int64).tobytes()).hexdigest()[:16]}
             params = {**PARAMS_FIJOS, **CFG["modelo"]["hiperparametros"], "num_threads": NUM_THREADS,
                       "seed": s, "bagging_seed": s, "feature_fraction_seed": s}
             params["num_leaves"] = int(params["num_leaves"])
@@ -78,14 +89,16 @@ class Estrategia:
             # (con undersampling o con una muestra de clientes, el valor original no dejaría abrir hojas)
             escala = len(filas) / CFG["modelo"]["filas_baseline"]
             params["min_data_in_leaf"] = max(20, int(round(params["min_data_in_leaf"] * escala)))
-            booster = lgb.train(params, dtrain, num_boost_round=CFG["modelo"]["iteraciones"])
+            booster = lgb.train(params, dtrain_s, num_boost_round=CFG["modelo"]["iteraciones"])
             booster.save_model(str(version / f"modelo_s{s}.txt"))
             importancia += booster.feature_importance("gain")
+        filas_medias = int(round(np.mean([v["filas"] for v in filas_por_semilla.values()])))
         meta = {"estrategia": self.nombre, "meses": meses, "features": features, "semillas": self.semillas,
-                "filas": int(len(filas)), "segundos": time.perf_counter() - t0}
+                "filas": filas_medias, "filas_por_semilla": filas_por_semilla,
+                "segundos": time.perf_counter() - t0}
         (version / "meta.json").write_text(json.dumps(meta))
         con.execute("INSERT INTO modelos VALUES (?, ?, ?, ?, ?, now())",
-                    [self.nombre, version.name, f"{meses[0]}-{meses[-1]}", int(len(filas)), meta["segundos"]])
+                    [self.nombre, version.name, f"{meses[0]}-{meses[-1]}", filas_medias, meta["segundos"]])
         return dict(zip(features, importancia / len(self.semillas)))
 
     # --- predicción ----------------------------------------------------------------------
