@@ -128,6 +128,60 @@ uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forza
   solo escritor y el bucket montado no soporta bien escrituras parciales. Si otra VM sigue la operación, la que
   terminó guarda un snapshot y la otra lo restaura con `--forzar`.
 
+## Laboratorio
+
+Sirve para probar mejoras del modelo (ventana, positivos, undersampling, semillas, tipo de variables, cortes) **sin usar
+etiquetas de 2020**, con el mismo código de entrenamiento que el pipeline (`entrenar_modelos` en `estrategias.py`).
+Hace falta un bootstrap hecho (o un snapshot restaurado): usa `data/variables/` y la tabla `clase`, y no toca el resto.
+
+```bash
+uv run churn lab experimentos/baseline_fiel.yaml               # todos los experimentos del archivo
+uv run churn lab experimentos/ventanas.yaml --solo ventana_3   # uno solo
+```
+
+**Regla que no se puede romper: el laboratorio solo usa meses ≤ 201910.** Es el último mes con clase completa usando
+solo 2019 (la clase de 201911 y 201912 necesita ver 202001). Si un experimento pide un mes posterior, corta con un error.
+Además, para puntuar un mes `t` solo se entrena con meses ≤ `t-2` (hueco de 2 meses de la clase) y ≥ 201903, así que las
+ventanas son de a lo sumo 6 meses (no se pueden probar 9 ni 12).
+
+**Cómo se evalúa** (por defecto los meses 201906 a 201910): para cada mes `t` se entrena con los últimos `ventana_meses`
+meses etiquetados ≤ `t-2` (o con `meses_train` fijos), se puntúa `t` y se mide la ganancia con dos cortes:
+- **fijo:** la misma proporción de envíos del pipeline (3,2 %);
+- **curva:** lo que maximiza la curva de ganancia suavizada (media móvil de 501) en el mes `t-2`, calculada con las
+  predicciones del modelo que se entrenó para puntuar `t-2` (meses ≤ `t-4`), no con el modelo de `t`: ese modelo ya vio
+  `t-2` al entrenar y su curva ahí sería optimista. Se aplica como proporción de clientes (`curva_envios: fraccion`) o
+  como cantidad absoluta (`absoluto`, como hace el baseline). Para los primeros meses no existe ese modelo y queda vacío.
+
+La predicción del `ensamble` es el promedio de las probabilidades de las semillas.
+
+**Experimentos** (`experimentos/*.yaml`, uno o varios por archivo, también vale `experimentos: [...]`). Campos:
+
+| Campo | Qué es | Por defecto |
+|---|---|---|
+| `nombre` | identifica el experimento (`--solo`) | obligatorio |
+| `tipo` | variables `crudo` o `rank` | `crudo` |
+| `positivos` | clases positivas al entrenar (la ganancia siempre se mide sobre BAJA+2) | los de `config.yaml` |
+| `ventana_meses` o `meses_train` | últimos N meses etiquetados (1 a 6), o meses fijos (uno de los dos) | obligatorio |
+| `fraccion_continua` | undersampling de CONTINUA, con un sorteo distinto por semilla | sin undersampling |
+| `semillas` | lista de semillas | `[101737]` |
+| `hiperparametros` | pisan a los de `config.yaml` | los globales |
+| `iteraciones` | | las de `config.yaml` |
+| `escalar_min_data` | escalar `min_data_in_leaf` con las filas de entrenamiento | `true` |
+| `meses_evaluacion` | meses a puntuar (≤ 201910) | 201906 a 201910 |
+| `curva_envios` | `fraccion` o `absoluto` | `fraccion` |
+
+**Resultados.** `data/lab.duckdb`, tabla `experimentos`: una fila por experimento, mes y semilla (y una `ensamble`) con
+el hash de la configuración, el commit, la muestra, las filas y los meses de entrenamiento, la ganancia con el corte fijo
+y con el de la curva (y sus envíos), la ganancia óptima y sus envíos, el AUC y los segundos (en una semilla suelta son
+el promedio del total). Volver a correr un experimento con la misma configuración reemplaza sus filas.
+`lab/resultados.csv` resume cada experimento: media (del ensamble y de las semillas sueltas), desvío entre meses y desvío
+entre semillas, para cada corte. Ganancias en millones. **Decidir siempre por la media de varios meses y semillas, nunca
+por un mes**: el ruido entre semillas es de unos ±3 M. Con `CHURN_MUESTRA` las ganancias escalan con la muestra.
+
+`baseline_fiel` replica el baseline de la cátedra (entrena 201903–201906, evalúa 201910 con el corte elegido en 201908,
+10 semillas). Con el 100 % de los clientes se espera una media cercana a **278,9 M** (±2,9 M); si difiere mucho,
+revisar primero que el pipeline anula variables rotas de 201905 y 201910 y que los lags salen de los 3 últimos archivos.
+
 ## Prueba completa 202001–202006
 
 ```bash
@@ -161,6 +215,8 @@ src/churn/datos.py     histórico, clase rezagada y variables (DuckDB)
 src/churn/chequeos.py  calidad de datos y drift
 src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla en config.yaml)
 src/churn/ganancia.py  ganancia, corte y métricas
+src/churn/lab.py       laboratorio walk-forward con 2019 (`churn lab`)
 src/churn/reporte.py   reporte HTML
-tests/                 pruebas con archivos raros en input/
+tests/                 pruebas con archivos raros en input/ y reglas del laboratorio (test_lab.py, sin datos)
+experimentos/          experimentos del laboratorio (uno o varios por archivo YAML)
 ```
