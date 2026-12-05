@@ -135,3 +135,29 @@ def test_archivo_copiandose_espera(pipe, monkeypatch):
     nuevos, _, _, copiando, _ = pendientes(con, estable_segundos=5)
     con.close()
     assert [p.name for p in nuevos] == ["202001.csv"] and [p.name for p in copiando] == ["202002.csv"]
+
+
+def test_reintento_despues_de_fallar_a_mitad(pipe):
+    """Si un mes falla después de los chequeos (acá, falta un modelo al puntuar), al reintentarlo no quedan
+    chequeos ni alertas duplicadas o viejas, y el reporte se sigue generando."""
+    modelo = next((pipe.raiz / "modelos" / "A").glob("v*/modelo_s*.txt"))
+    guardado = modelo.read_bytes()
+    modelo.unlink()
+    pipe.copiar("202001.csv", pipe.mes(202001))
+    pipe.churn("run", ok=False)
+    assert pipe.estado(202001).startswith("error")
+    modelo.write_bytes(guardado)
+    pipe.churn("run")
+    assert pipe.estado(202001) == "ok"
+    dup = pipe.sql("SELECT count(*) - count(DISTINCT variable) AS d FROM chequeos WHERE mes = 202001")["d"][0]
+    assert dup == 0
+    assert "falló" not in pipe.alertas(202001)
+    # el mes siguiente también anda (el reporte no se rompe por filas repetidas)
+    pipe.copiar("202002.csv", pipe.mes(202002))
+    pipe.churn("run")
+    assert pipe.estado(202002) == "ok"
+
+
+def test_reset_no_borra_el_bootstrap(pipe):
+    assert "bootstrap" in pipe.churn("reset", "--desde", "201912", ok=False)
+    assert (pipe.raiz / "data" / "historia" / "201912.parquet").exists()

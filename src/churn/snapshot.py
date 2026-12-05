@@ -97,21 +97,32 @@ def restaurar(nombre, forzar=False):
         raise SystemExit(f"No está el snapshot {nombre} en {carpeta()} (ver `uv run churn snapshot listar`)")
     if P.lock.exists():
         raise SystemExit(f"Hay una corrida en curso (o quedó colgada: borrar {P.lock})")
-    if P.db.exists():
-        if not forzar:
-            raise SystemExit("Ya hay un pipeline en data/. Para reemplazarlo por el snapshot: --forzar")
-        # sin mezclar archivos viejos con los del snapshot (data/meses_prueba no es estado: se conserva)
-        shutil.rmtree(P.modelos, ignore_errors=True)
-        for p in P.data.iterdir():
-            if p.name != "meses_prueba":
-                shutil.rmtree(p) if p.is_dir() else p.unlink()
+    if P.db.exists() and not forzar:
+        raise SystemExit("Ya hay un pipeline en data/. Para reemplazarlo por el snapshot: --forzar")
     info = json.loads(info_ruta.read_text())
+    # Primero se copia y se extrae todo en una carpeta temporal; recién si eso sale bien se borra el estado actual.
+    # Así, si la copia falla a la mitad (disco lleno, bucket caído), el pipeline queda como estaba.
     with tempfile.TemporaryDirectory(dir=RAIZ, prefix=".snapshot_") as tmp:
         local = Path(tmp) / origen.name
         print(f"Copiando {origen} al disco local...", flush=True)
         shutil.copyfile(origen, local)
+        extraido = Path(tmp) / "extraido"
         with tarfile.open(local) as tar:
-            tar.extractall(RAIZ, filter="data")
+            tar.extractall(extraido, filter="data")
+        local.unlink()
+        if not (extraido / "data" / P.db.name).exists():
+            raise SystemExit(f"El snapshot {nombre} no tiene data/{P.db.name}: no se toca el pipeline actual")
+        # sin mezclar archivos viejos con los del snapshot (data/meses_prueba no es estado: se conserva)
+        shutil.rmtree(P.modelos, ignore_errors=True)
+        P.data.mkdir(parents=True, exist_ok=True)
+        for p in P.data.iterdir():
+            if p.name != "meses_prueba":
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+        for p in (extraido / "data").iterdir():
+            if p.name != "meses_prueba":
+                shutil.move(str(p), str(P.data / p.name))
+        if (extraido / "modelos").exists():
+            shutil.move(str(extraido / "modelos"), str(P.modelos))
     print(f"Restaurado {nombre} en {RAIZ}: meses {info['meses'][0]}-{info['meses'][-1]}, muestra {info['muestra']:g}")
     if info["config_sha256"] != _sha_config():
         print("AVISO: config.yaml cambió desde que se guardó el snapshot. Si cambiaron estrategias, hiperparámetros "
