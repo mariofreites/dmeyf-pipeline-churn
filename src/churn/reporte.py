@@ -2,8 +2,9 @@
 
 Es un solo archivo HTML (Plotly va adentro), así que se abre sin internet y se puede mandar por mail.
 Arriba, los indicadores del último mes y qué pasó; después cuatro pestañas, cada gráfico responde una pregunta:
-  Resumen      ¿puedo usar la salida de este mes? ¿funcionaron las recomendaciones pasadas?
-  Estrategias  ¿cuál gana, por cuánto, y el corte está bien puesto?
+  Resumen      ¿puedo usar la salida de este mes? ¿funcionaron las recomendaciones? ¿sirvió elegir campeona?
+               ¿cuántos de los contactados se iban de verdad?
+  Estrategias  ¿cuál gana, por cuánto, y el corte está bien puesto? ¿a quién le estamos hablando?
   Datos        ¿qué variables se rompieron o se movieron, y pesan en el modelo?
   Operación    ¿entramos en el tiempo? ¿qué modelos hay en uso?
 """
@@ -60,6 +61,122 @@ def _tarjeta(etiqueta, valor, detalle="", estado=None):
 
 def _sin_datos(texto):
     return f"<div class='vacio'>{texto}</div>"
+
+
+
+def baja2_enviados(m):
+    """BAJA+2 entre los contactados, despejado de la ganancia: g = G2 * k + G_OTRO * (envios - k)."""
+    g2, otro = CFG["ganancia"]["baja2"], CFG["ganancia"]["otro"]
+    return ((m["ganancia"] - otro * m["envios"]) / (g2 - otro)).round().astype(int)
+
+
+def _panel_decision(m, decisiones, estrategias):
+    """Ganancia de la estrategia entregada contra la mejor de ese mes (en retrospectiva) y contra quedarse con una."""
+    if decisiones.empty:
+        return ""
+    ancha = m.pivot(index="mes", columns="estrategia", values="ganancia")
+    ancha = ancha[[e for e in estrategias if e in ancha.columns]].dropna()
+    d = decisiones.set_index("mes")["campeona"]
+    meses = [x for x in ancha.index if x in d.index and d[x] in ancha.columns]
+    if not meses:
+        return _sin_datos("La comparación de la regla de decisión aparece cuando un mes elegido tiene ganancia real "
+                          "(dos meses después del primer mes procesado).")
+    ancha = ancha.loc[meses]
+    entregada = pd.Series([ancha.loc[x, d[x]] for x in meses], index=meses)
+    mejor, quien = ancha.max(axis=1), ancha.idxmax(axis=1)
+    x = [str(v) for v in meses]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x, y=mejor, name="Mejor de ese mes", mode="markers+text",
+                             marker=dict(size=13, color="#ffffff", line=dict(color=TINTA, width=2)),
+                             customdata=quien, hovertemplate="mejor: %{customdata} %{y:,.1f} M<extra></extra>",
+                             text=[f"−{mejor[mm] - entregada[mm]:,.1f}" if mejor[mm] > entregada[mm] else "" for mm in meses],
+                             textposition="top center", textfont=dict(color=ESTADO["alta"], size=12)))
+    fig.add_trace(go.Scatter(x=x, y=entregada, name="Entregada", mode="markers", marker=dict(size=11, color=TINTA),
+                             text=[d[mm] for mm in meses], hovertemplate="entregada: %{text} %{y:,.1f} M<extra></extra>"))
+    _layout(fig, 300, "¿Sirvió elegir campeona? Entregada contra la mejor de cada mes (millones)")
+    fig.update_xaxes(type="category", categoryorder="array", categoryarray=x)
+    lo, hi = min(entregada.min(), mejor.min()), max(entregada.max(), mejor.max())
+    margen = max(hi - lo, 1) * 0.15
+    fig.update_yaxes(range=[lo - margen, hi + 2 * margen])  # lugar para la etiqueta roja de arriba
+    total, perdido = entregada.sum(), (mejor - entregada).sum()
+    fijas = ", ".join(f"siempre {e} {ancha[e].sum():,.1f}" for e in ancha.columns)
+    acertados = int((entregada >= mejor).sum())
+    return ("<div class='panel'>" + _html_fig(fig) +
+            f"<p class='nota'>En {len(meses)} meses con ganancia real: lo entregado sumó <b>{total:,.1f} M</b> "
+            f"({fijas}). Se eligió la mejor en {acertados} de {len(meses)} meses; elegir mal costó {perdido:,.1f} M. "
+            "La mejor de cada mes solo se sabe mirando hacia atrás: "
+            "sirve de techo, no de alternativa real. En rojo, lo que se dejó de ganar ese mes.</p></div>")
+
+
+def _panel_precision(m, envios, estrategias):
+    """% de BAJA+2 entre los contactados, por mes y estrategia, contra la tasa de BAJA+2 de toda la cartera."""
+    p = m.assign(baja2_env=baja2_enviados(m))
+    p["precision"] = p["baja2_env"] / p["envios"].clip(lower=1)
+    clientes = envios.drop_duplicates("mes").set_index("mes")["clientes"]
+    base = (m.drop_duplicates("mes").set_index("mes")["baja2"] / clientes).dropna()
+    fig = go.Figure()
+    for e in estrategias:
+        g = p[p["estrategia"] == e]
+        if not g.empty:
+            fig.add_trace(go.Bar(x=g["mes_txt"], y=g["precision"], name=e, marker=dict(color=COLOR.get(e), cornerradius=4),
+                                 customdata=np.stack([g["baja2_env"], g["envios"]], axis=1),
+                                 hovertemplate="%{y:.1%} (%{customdata[0]:,} de %{customdata[1]:,})<extra></extra>"))
+    if not base.empty:
+        fig.add_trace(go.Scatter(x=[str(v) for v in base.index], y=base.values, name="Al azar (tasa de BAJA+2)",
+                                 mode="lines+markers", line=dict(color="#9c9c9c", dash="dot", width=2),
+                                 hovertemplate="%{y:.2%}<extra></extra>"))
+    _layout(fig, 300, "¿Cuántos de los contactados se iban de verdad? % de BAJA+2 entre los clientes con enviar = 1")
+    fig.update_yaxes(tickformat=".0%")
+    fig.update_layout(bargap=0.3, bargroupgap=0.08)
+    veces = (p.groupby("mes")["precision"].max() / base).dropna()
+    extra = (f" En promedio, la mejor estrategia del mes acierta {veces.mean():.0f} veces más que contactar al azar."
+             if len(veces) else "")
+    return ("<div class='panel'>" + _html_fig(fig) +
+            "<p class='nota'>Es la métrica que entiende marketing: de cada 100 clientes contactados, cuántos se iban a ir."
+            + extra + "</p></div>")
+
+
+PERFIL = {"cliente_edad": "Edad", "cliente_antiguedad": "Antigüedad (meses)", "cproductos": "Productos",
+          "mcuentas_saldo": "Saldo en cuentas ($)", "mrentabilidad_annual": "Rentabilidad anual ($)",
+          "ctrx_quarter": "Transacciones del trimestre", "mpayroll": "Sueldo acreditado ($)",
+          "ctarjeta_visa": "Tarjetas Visa", "ctarjeta_master": "Tarjetas Master"}
+
+
+def _perfil_contactados(q, mes, decisiones):
+    """Mediana de algunas variables de negocio: contactados del mes, contactados del mes anterior y toda la cartera."""
+    from .datos import archivo_historia, meses_historia
+    dec = decisiones.set_index("mes")["campeona"] if not decisiones.empty else pd.Series(dtype=str)
+    if mes not in dec.index or not archivo_historia(mes).exists():
+        return ""
+    cols = q(f"DESCRIBE SELECT * FROM read_parquet('{archivo_historia(mes).as_posix()}')")["column_name"].tolist()
+    vars_ = [v for v in PERFIL if v in cols]
+    if not vars_:
+        return ""
+
+    def medianas(m, solo_enviados):
+        if m is None or not archivo_historia(m).exists() or (solo_enviados and m not in dec.index):
+            return None
+        filtro = (f"JOIN predicciones p ON p.numero_de_cliente = h.numero_de_cliente AND p.mes = {m} "
+                  f"AND p.estrategia = '{dec[m]}' AND p.enviar = 1") if solo_enviados else ""
+        sel = ", ".join(f'median(h."{v}") AS "{v}"' for v in vars_)
+        return q(f"SELECT {sel} FROM read_parquet('{archivo_historia(m).as_posix()}') h {filtro}").iloc[0]
+
+    previos = [m for m in meses_historia() if m < mes]
+    ant = previos[-1] if previos else None
+    cont, cont_ant, cartera = medianas(mes, True), medianas(ant, True), medianas(mes, False)
+    rotas = set(q(f"SELECT variable FROM anuladas WHERE mes = {mes}")["variable"])
+    filas = pd.DataFrame({
+        "variable": [PERFIL[v] + (" (vino rota este mes)" if v in rotas else "") for v in vars_],
+        f"contactados {mes}": [cont[v] for v in vars_],
+        f"contactados {ant}": [cont_ant[v] if cont_ant is not None else None for v in vars_],
+        f"toda la cartera {mes}": [cartera[v] for v in vars_],
+    })
+    for c in filas.columns[1:]:
+        filas[c] = filas[c].map(lambda x: "-" if pd.isna(x) else f"{x:,.0f}")
+    nota = ("<p class='nota'>Mediana de cada variable entre los clientes con enviar = 1 de la estrategia entregada, contra el "
+            "mes anterior y contra toda la cartera. Sirve a marketing para armar el mensaje y para ver si cambió a quién "
+            "se contacta.</p>")
+    return _plegable(f"Perfil de los clientes contactados en {mes} (estrategia {dec[mes]})", nota + _tabla(filas))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -189,6 +306,11 @@ def generar(con=None):
         _layout(fig, 320, "Ganancia acumulada (millones): ¿qué estrategia habría convenido sostener?")
         resumen.append("<div class='panel'>" + _html_fig(fig) + "</div>")
 
+        # ¿sirvió elegir campeona? lo entregado contra la mejor estrategia de cada mes, mirando hacia atrás
+        resumen.append(_panel_decision(m, decisiones, estrategias))
+        # precisión en el top: de los contactados, cuántos fueron BAJA+2
+        resumen.append(_panel_precision(m, envios, estrategias))
+
     # ---- pestaña Estrategias --------------------------------------------------------------
     estr = []
     if not metricas.empty:
@@ -261,6 +383,8 @@ def generar(con=None):
             estr.append("<div class='panel'>" + _html_fig(fig) +
                         "<p class='nota'>Una caída brusca indica que algo en los datos del mes afectó a una estrategia y no a la otra: "
                         "es una alarma temprana, antes de conocer la ganancia.</p></div>")
+    if mes is not None:
+        estr.append(_perfil_contactados(q, mes, decisiones))
     if not metricas.empty:
         tabla = metricas.assign(perdida_por_corte=metricas["ganancia_optima"] - metricas["ganancia"])
         estr.append(_plegable("Tabla de métricas por mes y estrategia", _tabla(tabla)))
