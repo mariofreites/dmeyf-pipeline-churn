@@ -33,6 +33,13 @@ Todas respetan el hueco de 2 meses de la clase: para puntuar el mes m solo se en
 congeladas terminan en 201909 (lo primero que puntúan es 201911) y, en el bootstrap, B se entrena dos veces:
 con 201904–201909 antes de puntuar 201911 y con 201905–201910 antes de puntuar 201912.
 
+**Sorteo de CONTINUA en B:** cada semilla sortea su propio subconjunto de CONTINUA (`np.random.default_rng(semilla)`,
+todas las bajas siempre entran), así que los modelos del promedio ven filas distintas. El Dataset se construye una vez
+con todas las filas y cada semilla usa un `subset` (el binning se calcula sobre todas las filas). Las estrategias sin
+`fraccion_continua` (A y C) entrenan sobre el Dataset completo. El `meta.json` de cada versión guarda, por semilla,
+`filas_por_semilla`: cantidad de filas y un hash de los índices sorteados (hashes distintos = sorteos distintos);
+`filas` es el promedio entre semillas.
+
 **Decisión:** hasta que hay ganancia real manda B; después, la de mayor ganancia real promedio en los últimos
 2 meses con clase. **Corte:** se envía a la misma proporción de clientes que el baseline en 201910 (4322 envíos, 3,2 %).
 
