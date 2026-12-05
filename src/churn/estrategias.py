@@ -24,6 +24,63 @@ PARAMS_FIJOS = {
 }
 
 
+def construir_dataset(X, y, features, free_raw_data=False):
+    """Dataset de LightGBM con todas las filas, ya construido (listo para sacarle subsets)."""
+    dtrain = lgb.Dataset(X, label=np.asarray(y).astype(np.float32), feature_name=features,
+                         params={"max_bin": 31, "feature_pre_filter": False, "verbose": -1},
+                         free_raw_data=free_raw_data)
+    dtrain.construct()
+    return dtrain
+
+
+def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None):
+    """Entrena un LightGBM por semilla. Lo usan el pipeline (Estrategia.entrenar) y el laboratorio (lab.py).
+
+    X, y (bool) y clase (BAJA+1/BAJA+2/CONTINUA) tienen una fila por cliente y mes de entrenamiento.
+    cfg: semillas, hiperparametros (ya mezclados con los globales), iteraciones, escalar_min_data y
+         fraccion_continua (None = sin undersampling).
+    dtrain: Dataset completo ya construido (el laboratorio lo reutiliza entre semillas y variantes).
+    destino: carpeta donde guardar modelo_s<semilla>.txt (el laboratorio no guarda).
+    Devuelve (boosters por semilla, importancia media por ganancia, filas y hash de índices por semilla).
+    """
+    fraccion = cfg.get("fraccion_continua")
+    continua = np.asarray(clase == "CONTINUA")
+    if dtrain is None:
+        # Dataset completo, una sola vez. Con undersampling cada semilla toma un subset distinto;
+        # sin undersampling se entrena directo sobre el Dataset completo.
+        dtrain = construir_dataset(X, y, features, free_raw_data=not fraccion)
+    else:
+        dtrain.set_label(np.asarray(y).astype(np.float32))  # el laboratorio cambia los positivos entre variantes
+    boosters = {}
+    importancia = np.zeros(dtrain.num_feature())
+    filas_por_semilla = {}
+    for s in cfg["semillas"]:
+        if fraccion:
+            # todas las bajas + una fracción de CONTINUA, con un sorteo propio de cada semilla
+            rng = np.random.default_rng(s)
+            filas = np.sort(np.flatnonzero(~continua | (rng.random(len(y)) < fraccion)))
+            dtrain_s = dtrain.subset(filas)
+        else:
+            filas = np.arange(len(y))
+            dtrain_s = dtrain
+        filas_por_semilla[str(s)] = {"filas": int(len(filas)),
+                                     "hash": hashlib.sha1(filas.astype(np.int64).tobytes()).hexdigest()[:16]}
+        params = {**PARAMS_FIJOS, **cfg["hiperparametros"], "num_threads": NUM_THREADS,
+                  "seed": s, "bagging_seed": s, "feature_fraction_seed": s}
+        params["num_leaves"] = int(params["num_leaves"])
+        if cfg.get("escalar_min_data", True):
+            # min_data_in_leaf se eligió para las ~507 mil filas del baseline: se escala a las filas reales
+            # (con undersampling o con una muestra de clientes, el valor original no dejaría abrir hojas)
+            escala = len(filas) / CFG["modelo"]["filas_baseline"]
+            params["min_data_in_leaf"] = max(20, int(round(params["min_data_in_leaf"] * escala)))
+        booster = lgb.train(params, dtrain_s, num_boost_round=cfg["iteraciones"])
+        if destino is not None:
+            booster.save_model(str(destino / f"modelo_s{s}.txt"))
+        boosters[s] = booster
+        importancia += booster.feature_importance("gain")
+    return boosters, importancia / len(cfg["semillas"]), filas_por_semilla
+
+
 class Estrategia:
     def __init__(self, nombre, cfg):
         self.nombre = nombre
@@ -31,6 +88,11 @@ class Estrategia:
         self.reentrena = cfg.get("reentrena", False)
         self.tipo = "rank" if cfg.get("ranking") else "crudo"
         self.semillas = cfg.get("semillas", [101737])
+        # lo que cada estrategia puede pisar de la configuración global del modelo
+        self.positivos = cfg.get("positivos", CFG["modelo"]["positivos"])
+        self.hiperparametros = {**CFG["modelo"]["hiperparametros"], **cfg.get("hiperparametros", {})}
+        self.iteraciones = cfg.get("iteraciones", CFG["modelo"]["iteraciones"])
+        self.escalar_min_data = cfg.get("escalar_min_data", True)
         self.dir = P.modelos / nombre
 
     # --- versiones guardadas -------------------------------------------------------------
@@ -48,6 +110,10 @@ class Estrategia:
             return rango(*CFG["modelo"]["meses_congelado"])
         return sorted(meses_etiquetados)[-self.cfg["ventana_meses"]:]
 
+    def cfg_entrenamiento(self):
+        return {"semillas": self.semillas, "hiperparametros": self.hiperparametros, "iteraciones": self.iteraciones,
+                "escalar_min_data": self.escalar_min_data, "fraccion_continua": self.cfg.get("fraccion_continua")}
+
     def entrenar(self, con, meses):
         t0 = time.perf_counter()
         ids, X, features = cargar_variables(self.tipo, meses)
@@ -57,41 +123,11 @@ class Estrategia:
         ids = ids.merge(clase, on=["numero_de_cliente", "foto_mes"], how="left")
         if ids["clase_ternaria"].isna().any():
             raise RuntimeError(f"{self.nombre}: hay filas sin clase en {meses}")
-        y = ids["clase_ternaria"].isin(CFG["modelo"]["positivos"]).to_numpy()
-
-        fraccion = self.cfg.get("fraccion_continua")
-        continua = (ids["clase_ternaria"] == "CONTINUA").to_numpy()
+        y = ids["clase_ternaria"].isin(self.positivos).to_numpy()
         version = self.dir / f"v{datetime.now():%Y%m%d_%H%M%S}_{meses[-1]}"
         version.mkdir(parents=True, exist_ok=True)
-        # Dataset completo, una sola vez. Con undersampling cada semilla toma un subset distinto;
-        # sin undersampling se entrena directo sobre el Dataset completo.
-        dtrain = lgb.Dataset(X, label=y.astype(np.float32), feature_name=features,
-                             params={"max_bin": 31, "feature_pre_filter": False, "verbose": -1},
-                             free_raw_data=not fraccion)
-        dtrain.construct()
-        importancia = np.zeros(len(features))
-        filas_por_semilla = {}
-        for s in self.semillas:
-            if fraccion:
-                # todas las bajas + una fracción de CONTINUA, con un sorteo propio de cada semilla
-                rng = np.random.default_rng(s)
-                filas = np.sort(np.flatnonzero(~continua | (rng.random(len(y)) < fraccion)))
-                dtrain_s = dtrain.subset(filas)
-            else:
-                filas = np.arange(len(y))
-                dtrain_s = dtrain
-            filas_por_semilla[str(s)] = {"filas": int(len(filas)),
-                                         "hash": hashlib.sha1(filas.astype(np.int64).tobytes()).hexdigest()[:16]}
-            params = {**PARAMS_FIJOS, **CFG["modelo"]["hiperparametros"], "num_threads": NUM_THREADS,
-                      "seed": s, "bagging_seed": s, "feature_fraction_seed": s}
-            params["num_leaves"] = int(params["num_leaves"])
-            # min_data_in_leaf se eligió para las ~507 mil filas del baseline: se escala a las filas reales
-            # (con undersampling o con una muestra de clientes, el valor original no dejaría abrir hojas)
-            escala = len(filas) / CFG["modelo"]["filas_baseline"]
-            params["min_data_in_leaf"] = max(20, int(round(params["min_data_in_leaf"] * escala)))
-            booster = lgb.train(params, dtrain_s, num_boost_round=CFG["modelo"]["iteraciones"])
-            booster.save_model(str(version / f"modelo_s{s}.txt"))
-            importancia += booster.feature_importance("gain")
+        _, importancia, filas_por_semilla = entrenar_modelos(
+            X, y, ids["clase_ternaria"].to_numpy(), self.cfg_entrenamiento(), features=features, destino=version)
         filas_medias = int(round(np.mean([v["filas"] for v in filas_por_semilla.values()])))
         meta = {"estrategia": self.nombre, "meses": meses, "features": features, "semillas": self.semillas,
                 "filas": filas_medias, "filas_por_semilla": filas_por_semilla,
@@ -99,7 +135,7 @@ class Estrategia:
         (version / "meta.json").write_text(json.dumps(meta))
         con.execute("INSERT INTO modelos VALUES (?, ?, ?, ?, ?, now())",
                     [self.nombre, version.name, f"{meses[0]}-{meses[-1]}", filas_medias, meta["segundos"]])
-        return dict(zip(features, importancia / len(self.semillas)))
+        return dict(zip(features, importancia))
 
     # --- predicción ----------------------------------------------------------------------
     def predecir(self, mes):
