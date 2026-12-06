@@ -33,9 +33,10 @@ from churn.pipeline import dataset
 
 MESES_VAR = rango(201903, 201910)
 EVAL = [int(x) for x in os.environ.get("WF_EVAL", "201906 201907 201908 201909 201910").split()]
-SEMILLAS = [101737, 303011, 602909, 707717, 906007][:int(os.environ.get("WF_SEMILLAS", "5"))]
+SEMILLAS = [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376,
+            100003, 200003, 300007, 400009, 500009, 600011, 700001, 800011, 900001, 999983][:int(os.environ.get("WF_SEMILLAS", "5"))]
 FRACCION = 0.05
-VARIANTES = ["base", "nuevas", "fe"]
+VARIANTES = os.environ.get("WF_VARIANTES", "base nuevas fe").split()
 RES = P.data / "wf_fe.parquet"
 
 
