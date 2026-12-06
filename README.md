@@ -130,7 +130,7 @@ CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006  
 2. Subir el archivo de la cátedra (en la ventana SSH: "Upload file", queda en `~`) y copiarlo **de a uno**:
    `cp ~/202007.csv ~/dmeyf-pipeline-churn/input/`
 3. En la pestaña de `watch` aparece `=== 202007 ===` y, unos 5 minutos después, `=== 202007 listo en X min ===`.
-4. Mirar `output/churn_202007.csv` y el reporte (pestaña Resumen: alertas del mes y campeona elegida).
+4. Mirar `output/churn_202007.csv` y el tablero de arriba del reporte: estado del mes (semáforo), qué pasó y estrategia entregada.
 5. Recién entonces copiar el mes siguiente.
 
 **Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12): 202001 5,4 min · 202002 4,7 · 202003 6,8 ·
@@ -267,7 +267,7 @@ src/churn/chequeos.py  calidad de datos y drift
 src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla en config.yaml)
 src/churn/ganancia.py  ganancia, corte y métricas
 src/churn/lab.py       laboratorio walk-forward con 2019 (`churn lab`)
-src/churn/reporte.py   reporte HTML
+src/churn/reporte.py   reporte HTML: tablero con desplegable de mes arriba, detalle en pestañas abajo
 tests/                 pruebas con archivos raros en input/ y reglas del laboratorio (test_lab.py, sin datos)
 experimentos/          experimentos del laboratorio (uno o varios por archivo YAML)
 ```
