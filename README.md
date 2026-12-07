@@ -134,8 +134,10 @@ CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006  
 4. Mirar `output/churn_202007.csv` y el tablero de arriba del reporte: estado del mes (semáforo), qué pasó y estrategia entregada.
 5. Recién entonces copiar el mes siguiente.
 
-**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12): 202001 5,4 min · 202002 4,7 · 202003 6,8 ·
-202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min.
+**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12, antes del semillerío): 202001 5,4 min ·
+202002 4,7 · 202003 6,8 · 202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min. Con el semillerío (7/12, medido en
+4 CPU con todos los clientes): variables 10 s, reentreno de B con 5 semillas 3,4 min, predicción de los 25 modelos
+unos 3,5 min; se esperan unos 7 a 9 minutos por mes.
 
 **Si algo sale mal**
 
