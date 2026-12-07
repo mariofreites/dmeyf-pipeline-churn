@@ -123,6 +123,7 @@ def restaurar(nombre, forzar=False):
                 shutil.move(str(p), str(P.data / p.name))
         if (extraido / "modelos").exists():
             shutil.move(str(extraido / "modelos"), str(P.modelos))
+    P.crear()  # input/, output/, reporte/ y lo que el snapshot no traiga (en un clon nuevo no existen)
     print(f"Restaurado {nombre} en {RAIZ}: meses {info['meses'][0]}-{info['meses'][-1]}, muestra {info['muestra']:g}")
     if info["config_sha256"] != _sha_config():
         print("AVISO: config.yaml cambió desde que se guardó el snapshot. Si cambiaron estrategias, hiperparámetros "
