@@ -53,6 +53,21 @@ con todas las filas y cada semilla usa un `subset` (el binning se calcula sobre 
 contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. La severidad
 depende de la importancia de la variable en el baseline. Todos los umbrales están en `config.yaml`.
 
+**Controles de la salida** (`src/churn/controles.py`, solo alertan: nunca cortan la corrida ni cambian la salida).
+Después de escribir `output/churn_<mes>.csv` se relee el archivo y se controla:
+
+| Control | Alerta |
+|---|---|
+| Filas e ids contra los clientes ingresados del mes | alta si faltan, sobran o se repiten |
+| Probabilidades (la entregada y las de cada estrategia) | alta si hay vacías, fuera de [0, 1] o todas iguales |
+| `enviar` | alta si no es 0/1; media si los envíos no son la proporción del corte o un no enviado tiene más probabilidad que un enviado |
+| Cambio contra el mes anterior | media si el PSI del score de la misma estrategia pasa 0,10 o su media cambia más de 50 %, o si menos del 30 % de los contactados ya se había contactado el mes anterior |
+| Tiempo | media si antes del reporte ya se usó más del 80 % del límite |
+
+Umbrales calibrados con 2019 y sin etiquetas (201911 contra 201912 del bootstrap: PSI 0,002–0,021, media ±8–13 %,
+62 % de contactados repetidos). Se pueden pisar con una sección `controles:` en `config.yaml`
+(`psi_score`, `media_score`, `repiten_min`, `tiempo_aviso`). Si un control falla, queda una alerta baja y la corrida sigue.
+
 ## Instalación (una vez por máquina)
 
 **Disco:** la imagen de la cátedra ocupa unos 62 GB del disco de arranque. Crear la VM con un disco de **150 GB o más**
