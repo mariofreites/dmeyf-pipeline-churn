@@ -1,0 +1,40 @@
+== Semillerío de 5: ganancia con corte 3,2 % (M) ==
+mes              201906  201907  201908  201909  201910   total
+estrategia                                                     
+A                 247.2   299.8   206.8   239.5   273.8  1267.2
+B                 238.4   295.4   209.0   258.2   291.4  1292.5
+C                 239.5   296.5   200.2   249.4   276.0  1261.7
+D prom. prob.     238.4   294.3   205.7   256.0   294.7  1289.2
+D prom. ranking   240.6   300.9   206.8   253.8   285.9  1288.1
+B+C prom. prob.   239.5   296.5   210.1   259.3   293.6  1299.1
+
+== Semillerío de 5: máximo de la curva (M) ==
+mes              201906  201907  201908  201909  201910   total
+estrategia                                                     
+A                 253.6   305.0   210.4   252.1   280.7  1301.7
+B                 245.8   305.3   212.7   264.6   295.1  1323.4
+C                 248.2   302.4   207.1   250.3   284.7  1292.6
+D prom. prob.     247.9   309.3   213.5   261.6   296.5  1328.7
+D prom. ranking   250.7   305.4   209.9   255.8   289.9  1311.6
+B+C prom. prob.   247.5   306.2   211.5   261.8   295.4  1322.3
+
+== Semillerío de 5: AUC ==
+mes              201906  201907  201908  201909  201910
+estrategia                                             
+A                0.9409  0.9326  0.9303  0.9288  0.9310
+B                0.9403  0.9314  0.9314  0.9339  0.9364
+C                0.9405  0.9309  0.9276  0.9277  0.9314
+D prom. prob.    0.9407  0.9320  0.9318  0.9336  0.9363
+D prom. ranking  0.9411  0.9324  0.9309  0.9313  0.9343
+B+C prom. prob.  0.9404  0.9316  0.9315  0.9337  0.9363
+
+== Contra cada estrategia (semillerío de 5 por mes; semilla por semilla para el ruido) ==
+D prom. prob. vs A: +22.0 M en 5 meses (+1.7%), gana 2 de 5 meses; por semilla +4.88 M/mes, t = 2.49, gana 16 de 25 pares | 201906 -8.8, 201907 -5.5, 201908 -1.1, 201909 +16.5, 201910 +20.9
+D prom. prob. vs B: -3.3 M en 5 meses (-0.3%), gana 2 de 5 meses; por semilla +1.89 M/mes, t = 2.61, gana 18 de 25 pares | 201906 +0.0, 201907 -1.1, 201908 -3.3, 201909 -2.2, 201910 +3.3
+D prom. prob. vs C: +27.5 M en 5 meses (+2.2%), gana 3 de 5 meses; por semilla +7.61 M/mes, t = 4.90, gana 19 de 25 pares | 201906 -1.1, 201907 -2.2, 201908 +5.5, 201909 +6.6, 201910 +18.7
+D prom. ranking vs A: +20.9 M en 5 meses (+1.6%), gana 4 de 5 meses; por semilla +3.83 M/mes, t = 2.67, gana 15 de 25 pares | 201906 -6.6, 201907 +1.1, 201908 +0.0, 201909 +14.3, 201910 +12.1
+D prom. ranking vs B: -4.4 M en 5 meses (-0.3%), gana 2 de 5 meses; por semilla +0.84 M/mes, t = 0.64, gana 14 de 25 pares | 201906 +2.2, 201907 +5.5, 201908 -2.2, 201909 -4.4, 201910 -5.5
+D prom. ranking vs C: +26.4 M en 5 meses (+2.1%), gana 5 de 5 meses; por semilla +6.56 M/mes, t = 6.89, gana 24 de 25 pares | 201906 +1.1, 201907 +4.4, 201908 +6.6, 201909 +4.4, 201910 +9.9
+B+C prom. prob. vs A: +31.9 M en 5 meses (+2.5%), gana 3 de 5 meses; por semilla +3.87 M/mes, t = 1.99, gana 16 de 25 pares | 201906 -7.7, 201907 -3.3, 201908 +3.3, 201909 +19.8, 201910 +19.8
+B+C prom. prob. vs B: +6.6 M en 5 meses (+0.5%), gana 5 de 5 meses; por semilla +0.88 M/mes, t = 1.66, gana 16 de 25 pares | 201906 +1.1, 201907 +1.1, 201908 +1.1, 201909 +1.1, 201910 +2.2
+B+C prom. prob. vs C: +37.4 M en 5 meses (+3.0%), gana 3 de 5 meses; por semilla +6.60 M/mes, t = 4.43, gana 18 de 25 pares | 201906 +0.0, 201907 -0.0, 201908 +9.9, 201909 +9.9, 201910 +17.6
