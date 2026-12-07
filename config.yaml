@@ -27,21 +27,25 @@ modelo:              # hiperparámetros del baseline (dmeyf-experimentos-colabor
   positivos: [BAJA+1, BAJA+2]
 
 estrategias:
+  # Semillerío: cada estrategia promedia las probabilidades de varias semillas. En el walk forward de 2019
+  # (EXPERIMENTOS.md) 10 semillas le ganaron a 1 en los 5 meses (+2 %); con 20 ya no mejora.
   A:
     descripcion: Baseline congelado, lags y deltas sin ranking
     reentrena: false
     ranking: false
+    semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376]   # se entrenan una vez, en el bootstrap
   C:
     descripcion: Congelado con montos rankeados por mes
     reentrena: false
     ranking: true
+    semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376]
   B:
     descripcion: Reentreno mensual con montos rankeados y undersampling
     reentrena: true
     ranking: true
     ventana_meses: 6          # últimos meses con clase conocida
     fraccion_continua: 0.10   # undersampling de CONTINUA (todas las bajas entran)
-    semillas: [101737, 303011, 602909]   # 3 semillas: el mes tarda ~4 de los 15 minutos
+    semillas: [101737, 303011, 602909, 707717, 906007]   # 5 semillas (se reentrena cada mes: 10 no entran en los 15 min)
 
 decision:
   inicial: B                  # campeona hasta que haya ganancia real para comparar

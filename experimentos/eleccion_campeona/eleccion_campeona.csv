@@ -1,0 +1,571 @@
+esc,rep,regla,mes,elegida,ganancia
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre A,201906,A,225.19749999998638
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre A,201907,A,283.305000000046
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre A,201908,A,190.3274999999862
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre A,201909,A,230.6974999999855
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre A,201910,A,270.5450000000395
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre B,201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre B,201907,B,288.8050000000549
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre B,201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre B,201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre B,201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre C,201906,C,218.59749999998638
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre C,201907,C,287.70500000004523
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre C,201908,C,200.2274999999862
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre C,201909,C,237.29749999998546
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,siempre C,201910,C,271.64500000004574
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,oráculo (mira el futuro),201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,oráculo (mira el futuro),201907,B,288.8050000000549
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,oráculo (mira el futuro),201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,oráculo (mira el futuro),201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,oráculo (mira el futuro),201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201907,B,288.8050000000549
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual)",201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual)",201907,A,283.305000000046
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual)",201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual)",201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,"corte 3,2 % (actual)",201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000 + margen 2 %,201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000 + margen 2 %,201907,B,288.8050000000549
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000 + margen 2 %,201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000 + margen 2 %,201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000 + margen 2 %,201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000,201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000,201907,A,283.305000000046
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000,201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000,201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,promedio 3000-6000,201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva + margen 2 %,201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva + margen 2 %,201907,B,288.8050000000549
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva + margen 2 %,201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva + margen 2 %,201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva + margen 2 %,201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva,201906,B,239.49749999998622
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva,201907,A,283.305000000046
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva,201908,B,211.22749999998607
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva,201909,B,257.09750000002987
+"pipeline (A y C congeladas, B reentrena)",semillerío 5,máximo de la curva,201910,B,294.74500000005384
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre A,201906,A,213.09749999998644
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre A,201907,A,274.5050000000307
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre A,201908,A,180.42749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre A,201909,A,222.9974999999856
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre A,201910,A,262.8450000000403
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre B,201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre B,201907,B,283.3050000000499
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre B,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre B,201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre B,201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre C,201906,C,211.99749999998647
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre C,201907,C,275.6050000000404
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre C,201908,C,180.42749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre C,201909,C,227.39749999998557
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,siempre C,201910,C,258.4450000000347
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,oráculo (mira el futuro),201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,oráculo (mira el futuro),201907,B,283.3050000000499
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,oráculo (mira el futuro),201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,oráculo (mira el futuro),201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,oráculo (mira el futuro),201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201907,A,274.5050000000307
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201908,A,180.42749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual)",201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual)",201907,A,274.5050000000307
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual)",201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual)",201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,"corte 3,2 % (actual)",201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000 + margen 2 %,201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000 + margen 2 %,201907,B,283.3050000000499
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000 + margen 2 %,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000 + margen 2 %,201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000 + margen 2 %,201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000,201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000,201907,A,274.5050000000307
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000,201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,promedio 3000-6000,201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva + margen 2 %,201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva + margen 2 %,201907,B,283.3050000000499
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva + margen 2 %,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva + margen 2 %,201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva + margen 2 %,201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva,201906,B,228.49749999998636
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva,201907,A,274.5050000000307
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva,201909,B,249.39750000000845
+"pipeline (A y C congeladas, B reentrena)",semilla 101737,máximo de la curva,201910,B,294.7450000000477
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre A,201906,A,219.69749999998646
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre A,201907,A,289.90500000004664
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre A,201908,A,190.32749999998623
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre A,201909,A,224.09749999998553
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre A,201910,A,266.14500000003665
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre B,201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre B,201907,B,298.70500000005376
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre B,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre B,201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre B,201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre C,201906,C,227.39749999998637
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre C,201907,C,283.305000000051
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre C,201908,C,193.6274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre C,201909,C,233.99749999998556
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,siempre C,201910,C,274.94500000002677
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,oráculo (mira el futuro),201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,oráculo (mira el futuro),201907,B,298.70500000005376
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,oráculo (mira el futuro),201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,oráculo (mira el futuro),201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,oráculo (mira el futuro),201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201907,A,289.90500000004664
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201908,A,190.32749999998623
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual)",201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual)",201907,A,289.90500000004664
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual)",201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual)",201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,"corte 3,2 % (actual)",201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000 + margen 2 %,201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000 + margen 2 %,201907,B,298.70500000005376
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000 + margen 2 %,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000 + margen 2 %,201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000 + margen 2 %,201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000,201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000,201907,A,289.90500000004664
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000,201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,promedio 3000-6000,201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva + margen 2 %,201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva + margen 2 %,201907,B,298.70500000005376
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva + margen 2 %,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva + margen 2 %,201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva + margen 2 %,201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva,201906,B,238.39749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva,201907,B,298.70500000005376
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva,201908,B,207.92749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva,201909,B,258.19750000001625
+"pipeline (A y C congeladas, B reentrena)",semilla 303011,máximo de la curva,201910,B,292.54500000004936
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre A,201906,A,225.19749999998635
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre A,201907,A,273.40500000003607
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre A,201908,A,191.42749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre A,201909,A,233.9974999999855
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre A,201910,A,268.34500000003726
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre B,201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre B,201907,B,294.3050000000458
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre B,201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre B,201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre B,201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre C,201906,C,225.19749999998635
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre C,201907,C,277.8050000000403
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre C,201908,C,194.72749999998624
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre C,201909,C,228.4974999999856
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,siempre C,201910,C,261.7450000000406
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,oráculo (mira el futuro),201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,oráculo (mira el futuro),201907,B,294.3050000000458
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,oráculo (mira el futuro),201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,oráculo (mira el futuro),201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,oráculo (mira el futuro),201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201907,B,294.3050000000458
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual)",201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual)",201907,A,273.40500000003607
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual)",201908,A,191.42749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual)",201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,"corte 3,2 % (actual)",201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000 + margen 2 %,201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000 + margen 2 %,201907,B,294.3050000000458
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000 + margen 2 %,201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000 + margen 2 %,201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000 + margen 2 %,201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000,201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000,201907,A,273.40500000003607
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000,201908,A,191.42749999998617
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000,201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,promedio 3000-6000,201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva + margen 2 %,201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva + margen 2 %,201907,B,294.3050000000458
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva + margen 2 %,201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva + margen 2 %,201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva + margen 2 %,201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva,201906,B,227.39749999998625
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva,201907,A,273.40500000003607
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva,201908,B,199.1274999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva,201909,B,255.99750000000884
+"pipeline (A y C congeladas, B reentrena)",semilla 602909,máximo de la curva,201910,B,296.94500000004825
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre A,201906,A,219.69749999998635
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre A,201907,A,281.1050000000292
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre A,201908,A,190.32749999998614
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre A,201909,A,231.79749999998552
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre A,201910,A,271.64500000004034
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre B,201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre B,201907,B,292.1050000000469
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre B,201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre B,201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre B,201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre C,201906,C,208.69749999998638
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre C,201907,C,265.7050000000303
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre C,201908,C,188.12749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre C,201909,C,226.2974999999856
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,siempre C,201910,C,266.1450000000344
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,oráculo (mira el futuro),201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,oráculo (mira el futuro),201907,B,292.1050000000469
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,oráculo (mira el futuro),201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,oráculo (mira el futuro),201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,oráculo (mira el futuro),201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201907,B,292.1050000000469
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual)",201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual)",201907,A,281.1050000000292
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual)",201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual)",201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,"corte 3,2 % (actual)",201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000 + margen 2 %,201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000 + margen 2 %,201907,B,292.1050000000469
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000 + margen 2 %,201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000 + margen 2 %,201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000 + margen 2 %,201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000,201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000,201907,A,281.1050000000292
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000,201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000,201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,promedio 3000-6000,201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva + margen 2 %,201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva + margen 2 %,201907,A,281.1050000000292
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva + margen 2 %,201908,A,190.32749999998614
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva + margen 2 %,201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva + margen 2 %,201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva,201906,B,233.9974999999862
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva,201907,A,281.1050000000292
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva,201908,B,212.3274999999861
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva,201909,B,255.99750000001345
+"pipeline (A y C congeladas, B reentrena)",semilla 707717,máximo de la curva,201910,B,290.3450000000559
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre A,201906,A,224.09749999998633
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre A,201907,A,278.90500000004516
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre A,201908,A,198.02749999998622
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre A,201909,A,226.2974999999856
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre A,201910,A,256.24499999998847
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre B,201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre B,201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre B,201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre B,201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre B,201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre C,201906,C,224.09749999998624
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre C,201907,C,285.5050000000468
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre C,201908,C,200.22749999998626
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre C,201909,C,231.79749999998552
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,siempre C,201910,C,259.54500000001923
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,oráculo (mira el futuro),201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,oráculo (mira el futuro),201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,oráculo (mira el futuro),201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,oráculo (mira el futuro),201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,oráculo (mira el futuro),201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual)",201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual)",201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual)",201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual)",201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,"corte 3,2 % (actual)",201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000 + margen 2 %,201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000 + margen 2 %,201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000 + margen 2 %,201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000 + margen 2 %,201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000 + margen 2 %,201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000,201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000,201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000,201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000,201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,promedio 3000-6000,201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva + margen 2 %,201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva + margen 2 %,201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva + margen 2 %,201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva + margen 2 %,201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva + margen 2 %,201910,B,284.84500000005164
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva,201906,B,233.99749999998627
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva,201907,B,289.9050000000557
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva,201908,B,204.62749999998613
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva,201909,B,253.79749999999706
+"pipeline (A y C congeladas, B reentrena)",semilla 906007,máximo de la curva,201910,B,284.84500000005164
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre A,201906,A,235.0974999999862
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre A,201907,A,294.3050000000538
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre A,201908,A,216.727499999986
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre A,201909,A,249.39750000001985
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre A,201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre B,201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre B,201907,B,288.8050000000549
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre B,201908,B,211.22749999998607
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre B,201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,siempre B,201910,B,294.74500000005384
+"todas reentrenan (A crudo, B rank)",semillerío 5,oráculo (mira el futuro),201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,oráculo (mira el futuro),201907,A,294.3050000000538
+"todas reentrenan (A crudo, B rank)",semillerío 5,oráculo (mira el futuro),201908,A,216.727499999986
+"todas reentrenan (A crudo, B rank)",semillerío 5,oráculo (mira el futuro),201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,oráculo (mira el futuro),201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201907,B,288.8050000000549
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201908,B,211.22749999998607
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual) + margen 2 %",201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual)",201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual)",201907,A,294.3050000000538
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual)",201908,A,216.727499999986
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual)",201909,A,249.39750000001985
+"todas reentrenan (A crudo, B rank)",semillerío 5,"corte 3,2 % (actual)",201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000 + margen 2 %,201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000 + margen 2 %,201907,B,288.8050000000549
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000 + margen 2 %,201908,B,211.22749999998607
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000 + margen 2 %,201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000 + margen 2 %,201910,B,294.74500000005384
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000,201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000,201907,A,294.3050000000538
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000,201908,A,216.727499999986
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000,201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,promedio 3000-6000,201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva + margen 2 %,201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva + margen 2 %,201907,B,288.8050000000549
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva + margen 2 %,201908,B,211.22749999998607
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva + margen 2 %,201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva + margen 2 %,201910,B,294.74500000005384
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva,201906,B,239.49749999998622
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva,201907,A,294.3050000000538
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva,201908,B,211.22749999998607
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva,201909,B,257.09750000002987
+"todas reentrenan (A crudo, B rank)",semillerío 5,máximo de la curva,201910,A,294.7450000000543
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre A,201906,A,227.3974999999863
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre A,201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre A,201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre A,201909,A,246.0975000000118
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre A,201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre B,201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre B,201907,B,283.3050000000499
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre B,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre B,201909,B,249.39750000000845
+"todas reentrenan (A crudo, B rank)",semilla 101737,siempre B,201910,B,294.7450000000477
+"todas reentrenan (A crudo, B rank)",semilla 101737,oráculo (mira el futuro),201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,oráculo (mira el futuro),201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,oráculo (mira el futuro),201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 101737,oráculo (mira el futuro),201909,B,249.39750000000845
+"todas reentrenan (A crudo, B rank)",semilla 101737,oráculo (mira el futuro),201910,B,294.7450000000477
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201909,A,246.0975000000118
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual) + margen 2 %",201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual)",201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual)",201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual)",201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual)",201909,A,246.0975000000118
+"todas reentrenan (A crudo, B rank)",semilla 101737,"corte 3,2 % (actual)",201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000 + margen 2 %,201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000 + margen 2 %,201907,B,283.3050000000499
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000 + margen 2 %,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000 + margen 2 %,201909,B,249.39750000000845
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000 + margen 2 %,201910,B,294.7450000000477
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000,201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000,201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000,201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000,201909,A,246.0975000000118
+"todas reentrenan (A crudo, B rank)",semilla 101737,promedio 3000-6000,201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva + margen 2 %,201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva + margen 2 %,201907,B,283.3050000000499
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva + margen 2 %,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva + margen 2 %,201909,B,249.39750000000845
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva + margen 2 %,201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva,201906,B,228.49749999998636
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva,201907,A,294.30500000005037
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva,201909,A,246.0975000000118
+"todas reentrenan (A crudo, B rank)",semilla 101737,máximo de la curva,201910,A,291.4450000000487
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre A,201906,A,232.89749999998628
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre A,201907,A,297.60500000005345
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre A,201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre A,201909,A,258.19750000002796
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre A,201910,A,294.74500000004605
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre B,201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre B,201907,B,298.70500000005376
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre B,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre B,201909,B,258.19750000001625
+"todas reentrenan (A crudo, B rank)",semilla 303011,siempre B,201910,B,292.54500000004936
+"todas reentrenan (A crudo, B rank)",semilla 303011,oráculo (mira el futuro),201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,oráculo (mira el futuro),201907,B,298.70500000005376
+"todas reentrenan (A crudo, B rank)",semilla 303011,oráculo (mira el futuro),201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 303011,oráculo (mira el futuro),201909,A,258.19750000002796
+"todas reentrenan (A crudo, B rank)",semilla 303011,oráculo (mira el futuro),201910,A,294.74500000004605
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201907,A,297.60500000005345
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201909,A,258.19750000002796
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual) + margen 2 %",201910,A,294.74500000004605
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual)",201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual)",201907,A,297.60500000005345
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual)",201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual)",201909,B,258.19750000001625
+"todas reentrenan (A crudo, B rank)",semilla 303011,"corte 3,2 % (actual)",201910,B,292.54500000004936
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000 + margen 2 %,201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000 + margen 2 %,201907,B,298.70500000005376
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000 + margen 2 %,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000 + margen 2 %,201909,B,258.19750000001625
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000 + margen 2 %,201910,B,292.54500000004936
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000,201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000,201907,A,297.60500000005345
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000,201908,A,209.02749999998608
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000,201909,B,258.19750000001625
+"todas reentrenan (A crudo, B rank)",semilla 303011,promedio 3000-6000,201910,A,294.74500000004605
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva + margen 2 %,201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva + margen 2 %,201907,B,298.70500000005376
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva + margen 2 %,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva + margen 2 %,201909,B,258.19750000001625
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva + margen 2 %,201910,B,292.54500000004936
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva,201906,B,238.39749999998622
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva,201907,B,298.70500000005376
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva,201908,B,207.92749999998617
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva,201909,A,258.19750000002796
+"todas reentrenan (A crudo, B rank)",semilla 303011,máximo de la curva,201910,A,294.74500000004605
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre A,201906,A,233.99749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre A,201907,A,305.30500000004486
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre A,201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre A,201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre A,201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre B,201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre B,201907,B,294.3050000000458
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre B,201908,B,199.1274999999862
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre B,201909,B,255.99750000000884
+"todas reentrenan (A crudo, B rank)",semilla 602909,siempre B,201910,B,296.94500000004825
+"todas reentrenan (A crudo, B rank)",semilla 602909,oráculo (mira el futuro),201906,A,233.99749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,oráculo (mira el futuro),201907,A,305.30500000004486
+"todas reentrenan (A crudo, B rank)",semilla 602909,oráculo (mira el futuro),201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,oráculo (mira el futuro),201909,B,255.99750000000884
+"todas reentrenan (A crudo, B rank)",semilla 602909,oráculo (mira el futuro),201910,B,296.94500000004825
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201907,B,294.3050000000458
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201908,B,199.1274999999862
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual) + margen 2 %",201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual)",201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual)",201907,A,305.30500000004486
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual)",201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual)",201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,"corte 3,2 % (actual)",201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000 + margen 2 %,201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000 + margen 2 %,201907,B,294.3050000000458
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000 + margen 2 %,201908,B,199.1274999999862
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000 + margen 2 %,201909,B,255.99750000000884
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000 + margen 2 %,201910,B,296.94500000004825
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000,201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000,201907,A,305.30500000004486
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000,201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000,201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,promedio 3000-6000,201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva + margen 2 %,201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva + margen 2 %,201907,B,294.3050000000458
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva + margen 2 %,201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva + margen 2 %,201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva + margen 2 %,201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva,201906,B,227.39749999998625
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva,201907,A,305.30500000004486
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva,201908,A,210.1274999999861
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva,201909,A,254.89750000002545
+"todas reentrenan (A crudo, B rank)",semilla 602909,máximo de la curva,201910,A,295.8450000000481
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre A,201906,A,236.19749999998615
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre A,201907,A,284.40500000004926
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre A,201908,A,206.82749999998612
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre A,201909,A,251.5974999999874
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre A,201910,A,292.54500000005584
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre B,201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre B,201907,B,292.1050000000469
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre B,201908,B,212.3274999999861
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre B,201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,siempre B,201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 707717,oráculo (mira el futuro),201906,A,236.19749999998615
+"todas reentrenan (A crudo, B rank)",semilla 707717,oráculo (mira el futuro),201907,B,292.1050000000469
+"todas reentrenan (A crudo, B rank)",semilla 707717,oráculo (mira el futuro),201908,B,212.3274999999861
+"todas reentrenan (A crudo, B rank)",semilla 707717,oráculo (mira el futuro),201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,oráculo (mira el futuro),201910,A,292.54500000005584
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201907,B,292.1050000000469
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201908,B,212.3274999999861
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual) + margen 2 %",201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual)",201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual)",201907,A,284.40500000004926
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual)",201908,A,206.82749999998612
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual)",201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,"corte 3,2 % (actual)",201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000 + margen 2 %,201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000 + margen 2 %,201907,B,292.1050000000469
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000 + margen 2 %,201908,B,212.3274999999861
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000 + margen 2 %,201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000 + margen 2 %,201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000,201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000,201907,A,284.40500000004926
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000,201908,A,206.82749999998612
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000,201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,promedio 3000-6000,201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva + margen 2 %,201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva + margen 2 %,201907,A,284.40500000004926
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva + margen 2 %,201908,A,206.82749999998612
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva + margen 2 %,201909,A,251.5974999999874
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva + margen 2 %,201910,A,292.54500000005584
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva,201906,B,233.9974999999862
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva,201907,A,284.40500000004926
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva,201908,A,206.82749999998612
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva,201909,B,255.99750000001345
+"todas reentrenan (A crudo, B rank)",semilla 707717,máximo de la curva,201910,B,290.3450000000559
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre A,201906,A,230.69749999998626
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre A,201907,A,293.20500000005285
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre A,201908,A,212.32749999998617
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre A,201909,A,254.89750000000902
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre A,201910,A,283.74500000004963
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre B,201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre B,201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre B,201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre B,201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,siempre B,201910,B,284.84500000005164
+"todas reentrenan (A crudo, B rank)",semilla 906007,oráculo (mira el futuro),201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,oráculo (mira el futuro),201907,A,293.20500000005285
+"todas reentrenan (A crudo, B rank)",semilla 906007,oráculo (mira el futuro),201908,A,212.32749999998617
+"todas reentrenan (A crudo, B rank)",semilla 906007,oráculo (mira el futuro),201909,A,254.89750000000902
+"todas reentrenan (A crudo, B rank)",semilla 906007,oráculo (mira el futuro),201910,B,284.84500000005164
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual) + margen 2 %",201910,A,283.74500000004963
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual)",201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual)",201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual)",201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual)",201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,"corte 3,2 % (actual)",201910,A,283.74500000004963
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000 + margen 2 %,201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000 + margen 2 %,201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000 + margen 2 %,201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000 + margen 2 %,201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000 + margen 2 %,201910,B,284.84500000005164
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000,201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000,201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000,201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000,201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,promedio 3000-6000,201910,A,283.74500000004963
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva + margen 2 %,201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva + margen 2 %,201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva + margen 2 %,201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva + margen 2 %,201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva + margen 2 %,201910,B,284.84500000005164
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva,201906,B,233.99749999998627
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva,201907,B,289.9050000000557
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva,201908,B,204.62749999998613
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva,201909,B,253.79749999999706
+"todas reentrenan (A crudo, B rank)",semilla 906007,máximo de la curva,201910,A,283.74500000004963

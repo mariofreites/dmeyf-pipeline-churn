@@ -1,18 +1,24 @@
-"""Walk forward con 2019: ¿suman las variables nuevas de c9923 (primera competencia), y sus promedios y pendientes de 3 meses?
+"""Walk forward con 2019 para probar mejoras del modelo sin tocar el pipeline (resultados en EXPERIMENTOS.md).
 
-No toca el pipeline: arma su propia carpeta (CHURN_HOME) con todos los clientes de 2019 y compara tres variantes de
-variables, con los mismos meses, las mismas semillas y las mismas filas de entrenamiento:
-  base     las del pipeline para B y C: originales + lag1, delta1, lag2, delta2, montos con ranking de cero fijo
-  nuevas   base + 11 atributos nuevos de c9923 con sus lags y deltas
-  fe       nuevas + promedio y pendiente de 3 meses (_avg3, _slope3) de cada campo base y de los 11 nuevos
+Arma su propia carpeta (CHURN_HOME) con todos los clientes de 2019 y compara variantes con los mismos meses, las mismas
+semillas y las mismas filas de entrenamiento:
+  base        las variables del pipeline para B y C: originales + lag1, delta1, lag2, delta2, montos con ranking de cero fijo
+  nuevas      base + 11 atributos nuevos de c9923 (primera competencia) con sus lags y deltas
+  fe          nuevas + promedio y pendiente de 3 meses (_avg3, _slope3) de cada campo base y de los 11 nuevos
+  peso3       base, con peso 3 a BAJA+2 al entrenar
+  visamaster  base + los 14 montos de Visa y Master sumados (mtc_*), con sus lags y deltas
 
-Walk forward: para cada mes t de 201906 a 201910 se entrena con 201903 .. t-2 (el hueco de 2 meses del pipeline) y
-se puntúa t con todos sus clientes. Entrenamiento con todas las bajas y un 5 % de CONTINUA, sorteado por semilla.
-Hiperparámetros del baseline (config.yaml), min_data_in_leaf escalado a las filas, como el pipeline.
+Para cada mes t de 201906 a 201910 se entrena con 201903 .. t-2 (el hueco de 2 meses del pipeline) y se puntúa t con
+todos sus clientes. Entrenamiento con todas las bajas y un 5 % de CONTINUA, sorteado por (semilla, mes): igual en todas
+las variantes. Hiperparámetros del baseline (config.yaml), min_data_in_leaf escalado a las filas, como el pipeline.
 Ganancia con el corte del pipeline (misma proporción de clientes, 3,2 %), y además la óptima y el AUC.
 
-    CHURN_HOME=~/lab_fe uv run --project ~/dmeyf-pipeline-churn python experimentos/fe_c9923/wf_fe.py preparar
-    ... variables | correr | resumir
+    mkdir ~/lab_wf && cp config.yaml ~/lab_wf/
+    export CHURN_HOME=~/lab_wf WF_VARIANTES="base peso3" WF_SEMILLAS=5
+    uv run python experimentos/walk_forward/wf.py preparar     # 2019 con todos los clientes, chequeos y clase
+    uv run python experimentos/walk_forward/wf.py variables    # variables de cada variante (minutos por mes)
+    uv run python experimentos/walk_forward/wf.py correr       # retoma lo que falte si se corta
+    uv run python experimentos/walk_forward/wf.py resumir      # tablas por mes y comparación contra base
 """
 import json
 import os
@@ -195,7 +201,10 @@ def variables():
             t0 = time.perf_counter()
             archivos = [datos.archivo_historia(x).as_posix() for x in (sumar(m, -2), sumar(m, -1), m) if x in disponibles]
             tmp = destino / f"{m}.parquet.tmp"
-            con.execute(f"COPY ({sql_variables(archivos, m, columnas, anuladas, v)}) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
+            if v == "base":   # las del pipeline, con su versión rápida (segundos por mes)
+                pq.write_table(datos._variables_mes(m, columnas, True, anuladas, disponibles, {}), tmp, compression="zstd")
+            else:
+                con.execute(f"COPY ({sql_variables(archivos, m, columnas, anuladas, v)}) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
             tmp.replace(destino / f"{m}.parquet")
             ncol = len(pq.read_schema(destino / f"{m}.parquet")) - 2
             log(f"{v} {m}: {ncol} variables, {time.perf_counter() - t0:.0f} s")

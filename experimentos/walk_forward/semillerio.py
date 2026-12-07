@@ -1,3 +1,8 @@
+"""Semillerío: ganancia del promedio de 1, 5, 10 y 20 semillas, con las predicciones de la variante base de wf.py
+(correr antes `WF_VARIANTES=base WF_SEMILLAS=20 wf.py correr`). Para n < 20 promedia los grupos disjuntos de n semillas.
+
+    CHURN_HOME=~/lab_wf uv run python experimentos/walk_forward/semillerio.py
+"""
 import numpy as np, pandas as pd, pyarrow.parquet as pq, duckdb
 from churn import ganancia
 from churn.config import P

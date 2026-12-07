@@ -1,7 +1,8 @@
-"""Histórico crudo, clase rezagada y variables (lags, deltas y ranking por mes), todo con DuckDB."""
+"""Histórico crudo y clase rezagada (DuckDB), y variables: lags, deltas y ranking por mes (numpy)."""
 import json
 
 import numpy as np
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .config import P, ID, NUM_THREADS, periodo, sumar
@@ -111,11 +112,86 @@ def anuladas_por_mes(con):
     return out
 
 
-def calcular_variables(con, meses_salida):
+def _rank_cero_fijo(x):
+    """Ranking con cero fijo, igual a rank() de SQL: positivos en (0, 1], negativos en [-1, 0), cero y nulos quedan igual."""
+    out = x.copy()
+    pos, neg = x > 0, x < 0
+    if pos.any():
+        s = np.sort(x[pos])
+        out[pos] = (np.searchsorted(s, x[pos], "left") + 1) / s.size
+    if neg.any():
+        s = np.sort(x[neg])
+        out[neg] = -(s.size - np.searchsorted(s, x[neg], "right") + 1) / s.size
+    return out
+
+
+def _leer_mes(m, columnas, ranking, anuladas):
+    """Un mes del histórico: (ids ordenados, {columna: valores float64}), con las anuladas en nulo y los montos rankeados."""
+    t = pq.read_table(archivo_historia(m))
+    ids = t.column("numero_de_cliente").to_numpy().astype(np.int64)
+    nulas, presentes = anuladas.get(m, set()), set(t.column_names)
+    orden = np.argsort(ids, kind="stable")
+    X = {}
+    for c in columnas:
+        if c in nulas or c not in presentes:
+            v = np.full(len(ids), np.nan)
+        else:
+            v = t.column(c).cast(pa.float64()).to_numpy(zero_copy_only=False)
+        if ranking and es_monto(c):
+            v = _rank_cero_fijo(v)
+        X[c] = v[orden]
+    return ids[orden], X
+
+
+def _variables_mes(m, columnas, ranking, anuladas, disponibles, cache):
+    """Tabla de variables de un mes: originales + lag1, delta1, lag2, delta2 de cada una.
+
+    Igual que la ventana de SQL (_sql_variables) sobre los 3 últimos archivos: lag1 es la fila anterior del cliente
+    (m-1, o m-2 si no estuvo en m-1) y lag2 existe solo si estuvo en m-1 y en m-2.
+    Cada mes se lee y rankea una sola vez (cache) y los lags salen de alinear los clientes.
+    """
+    def leer(x):
+        if x not in cache:
+            cache[x] = _leer_mes(x, columnas, ranking, anuladas) if x in disponibles else None
+        return cache[x]
+
+    ids, X = leer(m)
+    n = len(ids)
+
+    def alinear(previo):
+        if previo is None or len(previo[0]) == 0:
+            return np.zeros(n, bool), np.zeros(n, np.int64)
+        pids = previo[0]
+        pos = np.searchsorted(pids, ids).clip(0, len(pids) - 1)
+        return pids[pos] == ids, pos
+
+    p1, p2 = leer(sumar(m, -1)), leer(sumar(m, -2))
+    ok1, i1 = alinear(p1)
+    ok2, i2 = alinear(p2)
+    lag1_de_m2, lag2_ok = ~ok1 & ok2, ok1 & ok2
+    nulo = np.full(n, np.nan)
+    cols = {"numero_de_cliente": pa.array(ids), "foto_mes": pa.array(np.full(n, m, np.int32))}
+    f32 = lambda a: pa.array(a.astype(np.float32), from_pandas=True)  # NaN -> nulo, como SQL
+    for c in columnas:
+        v = X[c]
+        a1 = p1[1][c][i1] if p1 is not None and len(p1[0]) else nulo
+        a2 = p2[1][c][i2] if p2 is not None and len(p2[0]) else nulo
+        l1 = np.where(ok1, a1, np.where(lag1_de_m2, a2, np.nan))
+        l2 = np.where(lag2_ok, a2, np.nan)
+        cols[c] = f32(v)
+        cols[f"{c}_lag1"] = f32(l1)
+        cols[f"{c}_delta1"] = f32(v - l1)
+        cols[f"{c}_lag2"] = f32(l2)
+        cols[f"{c}_delta2"] = f32(v - l2)
+    return pa.table(cols)
+
+
+def calcular_variables(con, meses_salida, destino=None):
     """Escribe data/variables/<tipo>/<mes>.parquet para cada mes pedido (los lags salen del histórico).
 
-    Va de a un mes por vez (cada uno lee solo sus 2 meses previos): así DuckDB no necesita volcar a disco
-    las ventanas de un año entero, que llenaban el disco de la VM.
+    Con numpy: cada mes del histórico se lee y rankea una sola vez y los lags salen de alinear clientes.
+    Da lo mismo que _sql_variables (comparado valor por valor en tests/test_variables.py) y tarda unos segundos
+    por mes en vez de minutos. `destino` cambia la carpeta raíz (lo usan las pruebas).
     """
     disponibles = set(meses_historia())
     columnas = columnas_esperadas()
@@ -123,14 +199,30 @@ def calcular_variables(con, meses_salida):
     for m in meses_salida:
         if sumar(m, -1) not in disponibles or sumar(m, -2) not in disponibles:
             alerta(con, m, "variables", "alta", "faltan meses previos en el histórico: los lags de este mes quedan vacíos")
+    for tipo, ranking in TIPOS.items():
+        carpeta = (destino or P.variables) / tipo
+        carpeta.mkdir(parents=True, exist_ok=True)
+        cache = {}
+        for m in sorted(meses_salida):
+            tmp = carpeta / f"{m}.parquet.tmp"
+            pq.write_table(_variables_mes(m, columnas, ranking, anuladas, disponibles, cache), tmp, compression="zstd")
+            tmp.replace(carpeta / f"{m}.parquet")
+            for k in [k for k in cache if k < sumar(m, -1)]:
+                del cache[k]
+
+
+def calcular_variables_sql(con, meses_salida, destino=None):
+    """Versión anterior, con DuckDB (un mes por vez). Queda como referencia para comparar en las pruebas."""
+    disponibles = set(meses_historia())
+    columnas = columnas_esperadas()
+    anuladas = anuladas_por_mes(con)
+    for m in meses_salida:
         archivos = [archivo_historia(x).as_posix() for x in (sumar(m, -2), sumar(m, -1), m) if x in disponibles]
         for tipo, ranking in TIPOS.items():
-            destino = P.variables / tipo
-            destino.mkdir(parents=True, exist_ok=True)
-            tmp = destino / f"{m}.parquet.tmp"
+            carpeta = (destino or P.variables) / tipo
+            carpeta.mkdir(parents=True, exist_ok=True)
             con.execute(f"COPY ({_sql_variables(archivos, [m], columnas, ranking, anuladas)}) "
-                        f"TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
-            tmp.replace(destino / f"{m}.parquet")
+                        f"TO '{(carpeta / f'{m}.parquet').as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
 
 
 def cargar_variables(tipo, meses, features=None):
