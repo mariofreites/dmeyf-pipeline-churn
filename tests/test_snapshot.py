@@ -1,5 +1,6 @@
 """Snapshot: guardar y restaurar, y que un snapshot roto no borre el pipeline actual."""
 import os
+import shutil
 
 
 def test_guardar_y_restaurar(pipe, tmp_path, monkeypatch):
@@ -24,3 +25,15 @@ def test_snapshot_roto_no_borra_el_pipeline(pipe, tmp_path, monkeypatch):
     assert (pipe.raiz / "data" / "pipeline.duckdb").exists()
     assert any((pipe.raiz / "modelos" / "A").glob("v*/modelo_s*.txt"))
     assert pipe.sql("SELECT count(*) AS n FROM registro")["n"][0] > 0
+
+
+def test_restaurar_crea_carpetas(pipe, tmp_path, monkeypatch):
+    """En una VM recién clonada no están output/ ni reporte/: restaurar las tiene que crear."""
+    monkeypatch.setenv("CHURN_SNAPSHOTS", str(tmp_path / "snaps"))
+    pipe.churn("snapshot", "guardar", "--nombre", "carpetas")
+    for carpeta in ("input", "output", "reporte", "modelos"):
+        shutil.rmtree(pipe.raiz / carpeta)
+    shutil.rmtree(pipe.raiz / "data" / "variables")
+    pipe.churn("snapshot", "restaurar", "carpetas", "--forzar")
+    for carpeta in ("input", "output", "reporte", "data/historia", "data/variables", "modelos"):
+        assert (pipe.raiz / carpeta).is_dir(), carpeta

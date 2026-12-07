@@ -167,6 +167,8 @@ uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forza
 - La carpeta del bucket está en `config.yaml` (`snapshot.carpeta`); en una VM sin bucket, anteponer
   `CHURN_SNAPSHOTS=~/snapshots` (carpeta local). Para pruebas, usar otra carpeta en la
   `config.yaml` de la carpeta de prueba, nunca la oficial.
+- `restaurar` deja creadas `input/`, `output/` y `reporte/` (en un clon nuevo no existen), así que se puede
+  seguir directo con `uv run churn watch`.
 - `guardar` no corre si hay una corrida en curso (`data/.lock`), y bloquea el pipeline mientras arma la copia.
   No incluye `data/meses_prueba/` ni los temporales.
 - Al lado de cada `.tar` queda un `.json` con el commit, el sha256 de `config.yaml`, la muestra y los meses procesados.
