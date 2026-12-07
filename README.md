@@ -3,6 +3,7 @@
 Por cada archivo `input/<yyyymm>.csv` (un mes, sin clase) el pipeline escribe `output/churn_<yyyymm>.csv` con
 `numero_de_cliente`, `probabilidad` y `enviar`, y regenera un reporte acumulativo en `reporte/index.html`.
 Corre tres estrategias, elige una por mes y compara las tres en el reporte. Objetivo: menos de 15 minutos por mes.
+Qué se probó para mejorar el modelo y qué se decidió: [EXPERIMENTOS.md](EXPERIMENTOS.md).
 
 ## Cómo funciona
 
@@ -57,7 +58,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
 git clone https://github.com/mariofreites/dmeyf-pipeline-churn.git ~/dmeyf-pipeline-churn
 cd ~/dmeyf-pipeline-churn
 uv sync
-uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga 2019, entrena A, B y C (~30-60 min)
+uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga 2019, entrena A, B y C (~2,5-3 h: A y C con 10 semillas)
 ```
 
 ## Operación
@@ -129,12 +130,14 @@ CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006  
    Ctrl+b, después d, sale sin cortar nada; `tmux attach -t churn` vuelve.
 2. Subir el archivo de la cátedra (en la ventana SSH: "Upload file", queda en `~`) y copiarlo **de a uno**:
    `cp ~/202007.csv ~/dmeyf-pipeline-churn/input/`
-3. En la pestaña de `watch` aparece `=== 202007 ===` y, unos 5 minutos después, `=== 202007 listo en X min ===`.
+3. En la pestaña de `watch` aparece `=== 202007 ===` y, unos 5 a 10 minutos después, `=== 202007 listo en X min ===`.
 4. Mirar `output/churn_202007.csv` y el tablero de arriba del reporte: estado del mes (semáforo), qué pasó y estrategia entregada.
 5. Recién entonces copiar el mes siguiente.
 
-**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12): 202001 5,4 min · 202002 4,7 · 202003 6,8 ·
-202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min.
+**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12, antes del semillerío): 202001 5,4 min ·
+202002 4,7 · 202003 6,8 · 202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min. Con el semillerío (7/12, medido en
+4 CPU con todos los clientes): variables 10 s, reentreno de B con 5 semillas 3,4 min, predicción de los 25 modelos
+unos 3,5 min; se esperan unos 7 a 9 minutos por mes.
 
 **Si algo sale mal**
 
@@ -150,7 +153,7 @@ Qué hace el pipeline con archivos mal formados está en [Archivos raros en inpu
 
 ## Snapshot
 
-Para no repetir el bootstrap (30–60 min) en cada VM, una persona lo corre y guarda una copia de `data/` y `modelos/`
+Para no repetir el bootstrap (2,5–3 h) en cada VM, una persona lo corre y guarda una copia de `data/` y `modelos/`
 en el bucket. Las demás VMs la restauran en pocos minutos.
 
 ```bash
