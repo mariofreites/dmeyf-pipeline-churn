@@ -38,6 +38,8 @@ SEMILLAS = [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 6168
 FRACCION = 0.05
 VARIANTES = os.environ.get("WF_VARIANTES", "base nuevas fe").split()
 RES = P.data / "wf_fe.parquet"
+CON_VARIABLES_DE = {"peso3": "base"}            # variantes que usan las variables de otra
+PESO_BAJA2 = {"peso3": 3.0}                     # peso de BAJA+2 en el entrenamiento (el resto, 1)
 
 
 def log(msg):
@@ -123,16 +125,22 @@ def sql_variables(archivos, mes, columnas, anuladas, variante):
         meses_nulos = sorted(m for m, cols in anuladas.items() if c in cols)
         expr = f'CASE WHEN foto_mes IN ({", ".join(map(str, meses_nulos))}) THEN NULL ELSE "{c}" END' if meses_nulos else f'"{c}"'
         base.append(f'CAST({expr} AS DOUBLE) AS "{c}"')
-    n1 = ", ".join(f"{e} AS {k}" for k, e in NUEVAS_1.items())
-    act = ", ".join(f"{_activo(*cols)} AS act_{k}" for k, cols in PRODUCTOS.items())
+    if variante == "visamaster":
+        sufijos = [c[len("Visa_"):] for c in columnas if c.startswith("Visa_m") and f"Master_{c[len('Visa_'):]}" in columnas]
+        extra = {f"mtc_{x[1:]}": _suma(f'"Visa_{x}"', f'"Master_{x}"') for x in sufijos}
+        cols_extra, n1, act, n2 = list(extra), ", ".join(f"{e} AS {k}" for k, e in extra.items()), "1 AS _x", "1 AS _y"
+    else:
+        cols_extra = NUEVAS
+        n1 = ", ".join(f"{e} AS {k}" for k, e in NUEVAS_1.items())
+        act = ", ".join(f"{_activo(*cols)} AS act_{k}" for k, cols in PRODUCTOS.items())
     w = "OVER (PARTITION BY numero_de_cliente ORDER BY foto_mes)"
-    perdidos = " + ".join(f"CASE WHEN lag(act_{k}) {w} = 1 AND act_{k} = 0 THEN 1 ELSE 0 END" for k in PRODUCTOS)
-    n2 = (f"CASE WHEN lag(foto_mes) {w} IS NULL THEN NULL ELSE {perdidos} END AS cproductos_perdidos, "
+    perdidos = "0" if variante == "visamaster" else " + ".join(f"CASE WHEN lag(act_{k}) {w} = 1 AND act_{k} = 0 THEN 1 ELSE 0 END" for k in PRODUCTOS)
+    n2 = n2 if variante == "visamaster" else (f"CASE WHEN lag(foto_mes) {w} IS NULL THEN NULL ELSE {perdidos} END AS cproductos_perdidos, "
           f"CASE WHEN lag(foto_mes) {w} IS NULL OR lag(cpayroll_trx) {w} IS NULL OR cpayroll_trx IS NULL THEN NULL "
           f"     WHEN lag(cpayroll_trx) {w} > 0 AND cpayroll_trx = 0 THEN 1 ELSE 0 END AS tperdio_payroll, "
           f"CASE WHEN lag(foto_mes) {w} IS NULL OR lag(mcomisiones_mantenimiento) {w} IS NULL OR mcomisiones_mantenimiento IS NULL THEN NULL "
           f"     WHEN mcomisiones_mantenimiento > 0 AND lag(mcomisiones_mantenimiento) {w} <= 0 THEN 1 ELSE 0 END AS tinicio_comision")
-    todas = list(columnas) + NUEVAS
+    todas = list(columnas) + cols_extra
     rank = []
     for c in todas:
         q = f'"{c}"'
@@ -177,6 +185,8 @@ def variables():
     anuladas = datos.anuladas_por_mes(con)
     disponibles = set(datos.meses_historia())
     for v in VARIANTES:
+        if v in CON_VARIABLES_DE:
+            continue
         destino = P.variables / v
         destino.mkdir(parents=True, exist_ok=True)
         for m in MESES_VAR:
@@ -208,7 +218,7 @@ def correr():
 
         def entrenamiento(m):
             if m not in cache:
-                ids, X, features = datos.cargar_variables(v, [m])
+                ids, X, features = datos.cargar_variables(CON_VARIABLES_DE.get(v, v), [m])
                 c = clase[m].reindex(ids["numero_de_cliente"].to_numpy()).to_numpy()
                 # sorteo de CONTINUA propio de cada (mes, semilla): igual en las tres variantes
                 u = np.stack([np.random.default_rng([s, m]).random(len(c)) for s in SEMILLAS], axis=1)
@@ -227,7 +237,7 @@ def correr():
             Xtr = np.concatenate([p[0] for p in partes])
             ctr = np.concatenate([p[1] for p in partes])
             usa = np.concatenate([p[2] for p in partes])
-            ids, Xt, ft = datos.cargar_variables(v, [t], features)
+            ids, Xt, ft = datos.cargar_variables(CON_VARIABLES_DE.get(v, v), [t], features)
             ct = clase[t].reindex(ids["numero_de_cliente"].to_numpy()).to_numpy()
             k_fijo = round(fraccion_envios * len(ct))
             for j, s in enumerate(SEMILLAS):
@@ -239,7 +249,8 @@ def correr():
                 params = {**hp, "seed": s, "bagging_seed": s, "feature_fraction_seed": s}
                 params["num_leaves"] = int(params["num_leaves"])
                 params["min_data_in_leaf"] = max(20, int(round(params["min_data_in_leaf"] * filas.sum() / CFG["modelo"]["filas_baseline"])))
-                d = lgb.Dataset(Xtr[filas], label=y, feature_name=features, params={"max_bin": 31, "verbose": -1})
+                peso = np.where(ctr[filas] == "BAJA+2", PESO_BAJA2.get(v, 1.0), 1.0)
+                d = lgb.Dataset(Xtr[filas], label=y, weight=peso, feature_name=features, params={"max_bin": 31, "verbose": -1})
                 b = lgb.train(params, d, num_boost_round=CFG["modelo"]["iteraciones"])
                 p = b.predict(Xt, num_threads=NUM_THREADS)
                 curva = ganancia.curva(ct == "BAJA+2", p)
@@ -258,6 +269,7 @@ def correr():
 
 def resumir():
     r = pd.read_parquet(RES)
+    r = r[r["semilla"].isin(SEMILLAS) & r["variante"].isin(VARIANTES)]
     con = duckdb.connect(str(P.db), read_only=True)
     fr = get_meta(con, "fraccion_envios")
     clase = con.execute("SELECT numero_de_cliente, mes, clase_ternaria FROM clase WHERE mes BETWEEN 201906 AND 201910").df()
@@ -265,7 +277,7 @@ def resumir():
     # ensamble de las 5 semillas por variante y mes (promedio de probabilidades)
     ens = []
     for (v, t), g in r.groupby(["variante", "mes"]):
-        ids = pq.read_table(P.variables / v / f"{t}.parquet", columns=["numero_de_cliente"]).column(0).to_numpy()
+        ids = pq.read_table(P.variables / CON_VARIABLES_DE.get(v, v) / f"{t}.parquet", columns=["numero_de_cliente"]).column(0).to_numpy()
         ct = clase[clase["mes"] == t].set_index("numero_de_cliente")["clase_ternaria"].reindex(ids).to_numpy()
         p = np.mean([np.load(P.data / f"prob_{v}_{t}_{s}.npy") for s in g["semilla"]], axis=0)
         c = ganancia.curva(ct == "BAJA+2", p)
