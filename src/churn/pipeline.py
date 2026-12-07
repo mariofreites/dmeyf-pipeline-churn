@@ -284,6 +284,14 @@ PASOS = [
 ]
 
 
+def alerta_limite(con, mes, segundos, limite):
+    """Alerta alta si la corrida pasó el límite. Devuelve si alertó."""
+    if segundos <= limite:
+        return False
+    alerta(con, mes, "operacion", "alta", f"la corrida tardó {segundos / 60:.1f} min (límite {CFG['limite_minutos']})")
+    return True
+
+
 def procesar_mes(con, ruta):
     mes = int(PATRON.match(Path(ruta).name).group(1))
     inicio_archivo = datetime.fromtimestamp(Path(ruta).stat().st_mtime)
@@ -306,14 +314,23 @@ def procesar_mes(con, ruta):
                 funcion(con, mes)
             con.execute("INSERT INTO tiempos VALUES (?, ?, ?)", [mes, nombre, time.perf_counter() - t])
         log("8 reporte")
-        segundos = time.perf_counter() - t_total + 5  # + unos segundos estimados del reporte
-        con.execute("INSERT INTO tiempos VALUES (?, '8 reporte', 5)", [mes])
-        con.execute("UPDATE registro SET fin = now(), estado = 'ok', segundos = ? WHERE mes = ?", [segundos, mes])
+        # El reporte se genera una sola vez y se mide (antes se sumaban 5 s fijos). Mientras se arma, el mes figura
+        # con el tiempo hasta la salida (pasos 1-7); al terminar se guardan el tiempo real del reporte y el total,
+        # que el HTML muestra desde la siguiente regeneración. Si recién con el reporte se pasa el límite, se agrega
+        # la alerta y se regenera para que se vea.
         limite = CFG["limite_minutos"] * 60
-        if segundos > limite:
-            alerta(con, mes, "operacion", "alta", f"la corrida tardó {segundos / 60:.1f} min (límite {CFG['limite_minutos']})")
+        segundos = time.perf_counter() - t_total
+        con.execute("UPDATE registro SET fin = now(), estado = 'ok', segundos = ? WHERE mes = ?", [segundos, mes])
+        alertado = alerta_limite(con, mes, segundos, limite)
         con.execute("CHECKPOINT")
+        t = time.perf_counter()
         reporte.generar(con)
+        con.execute("INSERT INTO tiempos VALUES (?, '8 reporte', ?)", [mes, time.perf_counter() - t])
+        segundos = time.perf_counter() - t_total
+        con.execute("UPDATE registro SET fin = now(), segundos = ? WHERE mes = ?", [segundos, mes])
+        if not alertado and alerta_limite(con, mes, segundos, limite):
+            reporte.generar(con)
+        con.execute("CHECKPOINT")
         espera = (datetime.now() - inicio_archivo).total_seconds()
         log(f"=== {mes} listo en {segundos / 60:.1f} min ({espera / 60:.1f} min desde que se copió el archivo) ===")
     except Exception as e:

@@ -19,6 +19,11 @@ input/202007.csv
   8 reporte     reporte/index.html
 ```
 
+Cada paso se mide y queda en la tabla `tiempos`; el total del mes (`registro.segundos`) va de punta a punta, con el
+reporte incluido. El reporte se genera una sola vez: el HTML de ese mes muestra el tiempo hasta la salida (pasos 1–7)
+y el del reporte aparece desde la siguiente regeneración. Si recién con el reporte se pasa el límite, se agrega la
+alerta y se regenera el HTML.
+
 Todo lo calculado queda en `data/pipeline.duckdb` (registro, chequeos, alertas, clase, predicciones, métricas,
 decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
 
