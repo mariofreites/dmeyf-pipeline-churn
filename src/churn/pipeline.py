@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from .config import CFG, P, MUESTRA, filtro_muestra, rango, sumar
-from . import datos, chequeos, ganancia, reporte
+from . import datos, chequeos, controles, ganancia, reporte
 from .db import conectar, alerta, set_meta, get_meta
 from .estrategias import todas
 
@@ -258,6 +258,7 @@ def paso_decision(con, mes):
     salida.to_csv(destino.with_suffix(".tmp"), index=False)
     destino.with_suffix(".tmp").replace(destino)
     log(f"   {destino.name}: {int(salida['enviar'].sum())} envíos de {len(salida)} clientes")
+    controles.controlar_salida(con, mes, destino, campeona)  # solo alertan
 
 
 def paso_monitoreo(con, mes=None):
@@ -305,6 +306,7 @@ def procesar_mes(con, ruta):
             else:
                 funcion(con, mes)
             con.execute("INSERT INTO tiempos VALUES (?, ?, ?)", [mes, nombre, time.perf_counter() - t])
+        controles.controlar_tiempo(con, mes, time.perf_counter() - t_total)
         log("8 reporte")
         segundos = time.perf_counter() - t_total + 5  # + unos segundos estimados del reporte
         con.execute("INSERT INTO tiempos VALUES (?, '8 reporte', 5)", [mes])
