@@ -1,74 +1,153 @@
-# Experimentos del modelo
+# Experimentos
 
-Qué se probó para mejorar el modelo del pipeline, cómo se midió y qué se decidió. Antes de probar una idea nueva,
-mirar acá si ya se descartó.
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **25 ideas**; adoptamos 7
+(4 mejoran la ganancia; las otras 3 son de velocidad, robustez o reporte). Casi todo lo demás quedó dentro del ruido
+o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
-## Cómo se mide: walk forward con 2019
+## Resumen
 
-La consigna solo deja usar 2019 para definir modelos y estrategias. Para que una mejora no sea la suerte de un mes,
-se mide en cinco meses seguidos, cada uno como lo vería el pipeline:
+Diferencia contra la referencia (B como en el pipeline), en ganancia con el corte de 3,2 %, promedio de los meses
+evaluados. "Meses" = en cuántos de los meses evaluados gana.
 
-- Para cada mes **t de 201906 a 201910** se entrena con **201903 hasta t-2** (el hueco de 2 meses de la clase) y se
-  predice t. 201910 es el último mes con la clase completa usando solo 2019.
-- Entrenamiento con **todas las bajas y el 5 % de CONTINUA**, sorteado por semilla y mes. El sorteo es el mismo en
-  todas las variantes, así la comparación es pareja.
-- Se predice con **todos los clientes** del mes: las ganancias están en millones reales.
-- Hiperparámetros del baseline (`config.yaml`), con `min_data_in_leaf` escalado a las filas, como el pipeline.
-- **5 semillas**. La métrica principal es la ganancia del promedio de las 5 con el **corte del pipeline (3,2 %)**.
-  También se miran la ganancia óptima y el AUC.
-- **Criterio para adoptar una idea:** que gane en al menos 4 de los 5 meses y que la diferencia supere el ruido entre
-  semillas (comparación pareada de las 25 combinaciones de mes y semilla).
+| # | Idea | Resultado | Meses | Decisión |
+|---|---|---|---|---|
+| 1 | Variables con numpy en vez de SQL | Idéntico valor por valor; 20 veces más rápido | — | **Adoptada** |
+| 2 | Semillerío (10 semillas contra 1) | **+2,0 %**, AUC sube | 5 de 5 | **Adoptada** en A y C |
+| 3 | Variables de historia (top 40) | **+1,6 %** (t = 5,2) | 5 de 5 | **Adoptada** en A, B y C |
+| 4 | B con 10 semillas (antes 5) | +0,5 puntos sobre 5 semillas | — | **Adoptada** |
+| 5 | Undersampling de CONTINUA al 10 % (contra 5 %) | +0,8 % (t = 2,1), AUC sube | 5 de 5 | **Adoptada** (es lo que usa B) |
+| 6 | Lag vacío si falta el mes anterior | Sin número: es robustez | — | **Adoptada** |
+| 7 | PSI de B contra su mes anterior | Sin número: es reporte | — | **Adoptada** |
+| 8 | 11 atributos de la primera competencia, con lags y deltas | −0,8 % | 1 de 5 | Descartada |
+| 9 | Lo anterior más promedios y pendientes de 3 meses | −0,4 % | 2 de 5 | Descartada |
+| 10 | Historia con 80 variables (contra 40) | −0,3 % y 10-20 % más lento | 2 de 5 | Descartada |
+| 11 | Modelo más fino (learning rate / 2, el doble de árboles) | +0,03 % (t = 0,1), 2,1 veces más lento | 3 de 5 | Descartada |
+| 12 | Corte fijo de 2,8 % a 3,6 % | Meseta: ±0,5 % | ninguno parejo | Se mantiene 3,2 % |
+| 13 | Corte adaptable, 3 variantes | −0,6 % a −1,9 % | pierde 4 de 5 | Descartada |
+| 14 | Corte por mes, 6 variantes (E1-E6) | Mejor variante −0,2 %; las demás hasta −17 % | ninguna pareja | Descartada |
+| 15 | Ventana de entrenamiento de 9 meses (contra 6) | −1,3 % | — | Descartada |
+| 16 | Ventana de 12 meses (contra 6) | −0,5 % | 4 de 6, pero pierde fuerte en un mes | Descartada |
+| 17 | Comité de ventanas (5 semillas con 6 meses + 5 con 12) | +0,3 % en promedio de repartos; el intervalo incluye 0 | — | Descartada |
+| 18 | Peso a meses recientes (exponencial / lineal) | +0,05 % / −0,27 % | 3 de 5 | Descartada |
+| 19 | Ensamble A+B+C | −0,3 % | 2 de 5 | Descartada |
+| 20 | Undersampling al 20 % (contra 10 %) | +0,3 % (t = 0,6), 1,5 veces más lento | 2 de 5 | Descartada |
+| 21 | Peso x3 a BAJA+2 | −0,4 %, AUC baja | 2 de 5 | Descartada |
+| 22 | Montos de Visa y Master sumados | 0,0 % | 3 de 5 | Descartada |
+| 23 | Elegir la campeona por máximo o promedio de curva | Igual que el criterio actual | — | Se mantiene el actual |
+| 24 | Canaritos asesinos (selección fija D1 / mensual D2) | −1,0 % a −1,8 % / −1,4 % | 0-1 de 5 | Descartada |
+| 25 | zLightGBM (canaritos 1 a 1) | −2,2 %, 2-3,5 veces más lento | 1 de 5 | Descartada |
 
-Código en [`experimentos/walk_forward/`](experimentos/walk_forward/) (`wf.py`; el docstring dice cómo correrlo) y
-[`experimentos/eleccion_campeona/`](experimentos/eleccion_campeona/). Los resultados, en CSV, en
-`experimentos/walk_forward/resultados/` y `experimentos/eleccion_campeona/`. Con 4 CPU y todos los clientes, preparar
-2019 tarda unos 3 minutos, las variables base unos segundos por mes y las de una variante nueva unos 3 minutos por mes
-(con SQL); cada modelo, entre 30 y 45 segundos.
+## Cómo medimos
 
-## Resultados (6/12/2026)
+- **Validación temporal fuera de muestra.** Cada idea se evalúa en varios meses consecutivos, y cada mes se simula como
+  lo vería el pipeline: se entrena solo con meses anteriores, respetando el hueco de 2 meses sin clase, y se predice el
+  mes siguiente. Nunca se mira la clase del mes que se evalúa.
+- **Todos los clientes** en la predicción, así las ganancias están en millones reales. Entrenamiento con todas las bajas
+  y una muestra de CONTINUA sorteada por semilla y mes, **la misma en todas las variantes** que se comparan.
+- **5 o 10 semillas** por variante. Las últimas tandas usaron 10.
+- **Comparación pareada contra B**: misma semilla, mismo mes, mismas filas (controlado con un hash de las filas y
+  reproduciendo la referencia exacta). Así el ruido de la semilla se cancela.
+- **Métrica principal**: ganancia con el corte del pipeline (3,2 % de los clientes). También el máximo de la curva y el AUC.
+- **Regla para adoptar**: ganar en al menos 4 de 5 meses y que la diferencia supere el ruido entre semillas (t ≥ 2). El
+  ruido entre semillas es de unos 4-5 M por mes, alrededor del 2 % de la ganancia.
 
-Diferencia contra la referencia, en promedio de los 5 meses (ganancia con el corte 3,2 %).
+Código en [`experimentos/walk_forward/`](experimentos/walk_forward/) y
+[`experimentos/eleccion_campeona/`](experimentos/eleccion_campeona/); `churn lab` sirve para correr variantes.
 
-| Idea | Resultado | Meses que gana | Decisión |
-|---|---|---|---|
-| **Semillerío**: promediar 10 semillas contra 1 | **+2,0 %** (5 semillas +1,5 %, 20 +1,8 %); el AUC sube en todos los meses | **5 de 5** | **Adoptada**: 10 semillas en A y C; en B, 5 al principio y 10 desde el 8/12 (decisión del grupo, aunque achica el margen contra los 15 min) |
-| 11 atributos nuevos de la primera competencia (c9923), con lags y deltas | −0,8 % | 1 de 5 | Descartada |
-| Lo anterior más promedios y pendientes de 3 meses (`_avg3`, `_slope3`) | −0,4 % | 2 de 5 | Descartada |
-| Peso x3 a BAJA+2 al entrenar | −0,4 %; el AUC baja en todos los meses | 2 de 5 | Descartada |
-| Montos de Visa y Master sumados (14 variables nuevas) | 0,0 % | 3 de 5 | Descartada: empate dentro del ruido |
-| Corte del envío de 2,8 % a 3,6 % (contra 3,2 %) | Meseta: el total de 5 meses va de 1291 a 1298 M; el óptimo de cada mes salta entre 2,5 % y 4,0 % | ningún corte gana más de 3 de 5 | Se mantiene el 3,2 % |
-| Cómo elegir la campeona: ganancia con el corte 3,2 % (actual), promedio de la curva entre 3.000 y 6.000 envíos o máximo de la curva | Los tres criterios eligen lo mismo. Con el margen del 2 % se elige siempre B (1291 M); sin margen se pasa a A en 201907 y se pierden 5,5 M | — | Se mantiene el criterio actual con el margen del 2 % |
+## Adoptadas
 
-### Historia más larga (7/12/2026)
+**1. Variables con numpy.** Lags, deltas y ranking pasaron de DuckDB a numpy (`src/churn/datos.py`): cada mes se rankea
+una vez y los lags salen de alinear clientes. *Por qué:* el cálculo con SQL llevaba la mayor parte del tiempo de
+preparación. *Resultado:* valores idénticos (`tests/test_variables.py` lo compara con `calcular_variables_sql`); un año de
+variables pasa de 21,6 a 1,1 minutos y un mes de unos 2 minutos a 8 segundos.
 
-Idea del grupo *feature_historico*. Para las 40 variables más importantes de B (sumando la importancia de la variable
-y de sus lags y deltas, en modelos entrenados con 201903-201904, antes de todos los meses evaluados) se agregan,
-sobre el mismo valor que usa el modelo (montos rankeados, variables rotas en vacío): **máximo y rango de los últimos
-6 meses, tendencia (pendiente) de los últimos 4 y cambio relativo contra el mes anterior**, `(a - b) / (|a| + |b|)`.
-Son 160 variables más (920 en total). Se midió con el diseño de arriba pero con **10 semillas**, B como en el
-pipeline (10 % de CONTINUA) y comparación pareada contra B sin estas variables, con las mismas filas sorteadas.
+**2. Semillerío.** Promediar modelos con semillas distintas. *Por qué:* técnica conocida para bajar la varianza, sin
+costo de diseño. *Resultado:* contra 1 semilla, 5 dan +1,5 %, 10 dan +2,0 % y 20 dan +1,8 % (satura en 10); gana en
+todos los meses y sube el AUC. *Decisión:* 10 semillas en A y C.
 
-| Idea | Resultado | Meses que gana | Decisión |
-|---|---|---|---|
-| **Historia más larga** (40 variables x 4) | **+4,2 M por mes (+1,6 %)** por semilla, t = 5,2 (gana 40 de 50 pares); máximo de la curva +1,2 %; promedio de las 10 semillas +4,0 M por mes | **5 de 5** (promedio de semillas: 4 de 5) | **Adoptada** en A, B y C (8/12) |
+**3. Variables de historia.** Idea del grupo *feature_historico*. Para las 40 variables más importantes de B se agregan
+máximo y rango de los últimos 6 meses, tendencia de los últimos 4 y cambio relativo contra el mes anterior,
+`(a - b) / (|a| + |b|)`: 160 variables más (920 en total). *Por qué:* los lags de 1-2 meses no ven tendencias largas.
+*Resultado:* +4,2 M por mes por semilla (+1,6 %, t = 5,2, gana 40 de 50 pares y 5 de 5 meses); máximo de la curva
++1,2 %. Cuesta unos 5 s por mes y 24 % más de tiempo de modelo. Lista en `config.yaml` (`variables.historia`).
 
-Costo: calcular las variables nuevas lleva unos 5 segundos por mes; cada modelo tarda un 24 % más. Las 40 variables
-están en `config.yaml` (`variables.historia`) y el cálculo en `src/churn/datos.py`.
+**4. B con 10 semillas.** Por el mismo resultado del semillerío (10 semillas suman medio punto más que 5). Entra en los
+15 minutos.
 
-Salvedad de las variables nuevas: se probaron con los hiperparámetros del baseline. En la primera competencia se
-volvieron a optimizar al cambiar las variables, y eso acá no se hizo.
+**5. Undersampling al 10 %.** B entrena con todas las bajas y el 10 % de CONTINUA. Contra el 5 %: +0,8 % por semilla
+(t = 2,1), gana 5 de 5 meses y sube el AUC. Se confirma el 10 %.
 
-**No probadas, y por qué:**
-- *Canaritos asesinos* (selección de variables): técnica más compleja; quedó para después.
-- *Ventana creciente contra fija*: con 2019 solo hay 6 meses etiquetados, así que no se puede medir bien.
-- *Undersampling al 10 % o 20 %*: lo más caro de correr y lo más incierto.
-- *Optimización bayesiana*: no se puede usar 2020 y no entra en los 15 minutos.
+**6. Lag vacío si falta un mes.** Si falta el archivo del mes anterior, el lag1 queda vacío en vez de tomar el de dos
+meses antes. *Por qué:* robustez; con un hueco el modelo veía un dato viejo como si fuera el del mes anterior. No tiene
+número de ganancia.
 
-## Rendimiento: variables con numpy
+**7. PSI de B contra su mes anterior.** *Por qué:* B reentrena cada mes, y su PSI contra el modelo original daba
+alarmas falsas (0,25 a 0,82) mientras A y C quedaban en 0,06 o menos. Comparar contra el mes anterior mide lo que importa:
+si el score cambió de golpe. Solo reporte.
 
-No cambia el modelo. El cálculo de lags, deltas y ranking pasó de DuckDB a numpy (`src/churn/datos.py`): cada mes se
-rankea una sola vez y los lags salen de alinear clientes. Da exactamente lo mismo, valor por valor
-(`tests/test_variables.py` lo compara con la versión anterior, que queda como `calcular_variables_sql`). Única
-diferencia, desde el 8/12: si falta el archivo del mes anterior, el lag1 queda vacío (la versión SQL tomaba el de dos
-meses antes). Con todos los
-clientes, las variables de 2019 pasaron de 21,6 a 1,1 minutos, y las de un mes, de unos 2 minutos a 8 segundos.
+## Descartadas
+
+**Variables nuevas**
+- *11 atributos de la primera competencia* con lags y deltas (815 variables): −0,8 %, t = −2,1, gana 1 de 5. Sumando
+  promedios y pendientes de 3 meses (1141 variables): −0,4 %, gana 2 de 5. Agregan ruido sin señal nueva.
+- *Historia con 80 variables* en vez de 40 (1080 variables): contra 40, −0,8 M por semilla (−0,3 %, t = −1,0), gana 2
+  de 5; el modelo es 10-20 % más lento. Las 40 de abajo no aportan.
+- *Montos de Visa y Master sumados* (14 variables): 0,0 %, gana 3 de 5. Empate.
+
+**Modelo**
+- *Modelo más fino*: learning rate a la mitad y el doble de árboles. +0,03 % por semilla (t = 0,1), gana 3 de 5; máximo
+  y AUC iguales. Tarda 2,1 veces más. No vale el tiempo.
+- *zLightGBM* (librería de la cátedra, un canarito por variable) con los hiperparámetros de la bayesiana de la primera
+  competencia: −2,2 % (t = −5,3), gana 1 de 5; con las 216 variables de D1, −2,5 %. Tarda 2-3,5 veces más y con 10
+  semillas no entra en 15 minutos. No hicimos una bayesiana nueva: perder 4 de 5 meses por 2 % es mucho para darlo vuelta.
+  El script de compilación quedó probado (`experimentos/zlightgbm/codigo/compilar_zlightgbm.sh` en la carpeta del equipo).
+- *Canaritos asesinos* (selección de variables con 20 % de canaritos, voto 2 de 3, como en la primera competencia).
+  D1, selección fija una vez: con corte media + 2 desvíos (216 variables) −1,0 % (t = −3,3, gana 1 de 5); con media
+  + 1 desvío (160) −1,8 % (0 de 5). D2, reselección cada mes: −1,4 % (t = −5,1), pierde 5 de 5. Única ventaja:
+  entrena 2,4 veces más rápido. Con LightGBM y 920 variables, sacar variables pierde señal.
+
+**Entrenamiento**
+- *Peso x3 a BAJA+2*: −0,4 %, gana 2 de 5, el AUC baja en todos los meses.
+- *Undersampling al 20 %*: +0,3 % por semilla (t = 0,6), gana 2 de 5; el máximo de la curva sube 0,8 %, pero al corte
+  no pasa la regla y cada modelo tarda 1,5 veces más.
+- *Peso a meses recientes* (el mes más nuevo pesa 1). Exponencial con vida media de 3 meses: +0,05 % (t = 0,2), empate.
+  Lineal: −0,27 %. Repetida con otra tanda de meses, la exponencial dio −0,18 %.
+- *Ventana de 9 meses* (contra 6): empata en meses normales y pierde en un mes con datos rotos; −1,3 % en total.
+- *Ventana de 12 meses*: +1,6 % en meses normales (gana 4 de 5), pero −19 M en el mes con datos rotos porque arrastra
+  más meses con variables rotas; −0,5 % en total.
+- *Comité de ventanas* (5 semillas con 6 meses y 5 con 12): un reparto dio +1,0 %, el reparto espejo −0,4 %; el promedio
+  de los 252 repartos posibles da +0,3 % y el intervalo de confianza incluye 0. Cuesta ~40 % más de tiempo. Ruido.
+
+**Combinación y elección**
+- *Ensamble A+B+C* (promedio de probabilidades o de ranking): −0,3 %, gana 2 de 5. B+C dio +0,5 % pero t = 1,7: ruido.
+- *Elegir la campeona* por ganancia al corte (actual), promedio de la curva entre 3.000 y 6.000 envíos o máximo de la
+  curva: los tres eligen lo mismo. Con el margen del 2 % se elige siempre la mejor; sin margen hay un cambio que pierde
+  5,5 M. Se mantiene el criterio actual con margen.
+
+**Corte de envío**
+- *Corte fijo de 2,8 % a 3,6 %*: meseta (el total va de 1291 a 1298 M); el óptimo de cada mes salta entre 2,5 % y 4,0 %
+  y ningún corte gana parejo.
+- *Corte adaptable* sin mirar la clase del mes: umbral teórico de probabilidad corregida (−0,6 %, t = −2,9), modelo
+  calibrado con el mes validado más reciente (−1,9 %), curva del mes validado más reciente (−1,0 %). Las tres pierden 4 de 5.
+- *Corte por mes E1-E6*: factor fijo por bajas esperadas, factor del último mes o del promedio de 3, óptimo de los
+  últimos 3 meses, mezcla con el fijo y meseta de la curva suavizada. Se midieron en dos tandas de meses: ninguna gana
+  en las dos. La mejor, la meseta (E6), −0,2 % y −0,1 %; las que siguen a la suma de probabilidades pierden hasta −17 %
+  porque el modelo sobreestima las bajas cuando el mes cambia.
+
+**No probadas:** optimización bayesiana de hiperparámetros (no entra en los 15 minutos y los hiperparámetros del
+baseline ya rinden; las ideas se midieron con ellos, sin retunear).
+
+## Aprendizajes
+
+- **Casi todo cae en el ruido.** El ruido entre semillas es de 4-5 M por mes (~2 %), y la mayoría de las ideas movió
+  menos que eso. Por eso comparamos pareado y con varias semillas: con un solo mes y una semilla, varias de las
+  descartadas hubieran parecido ganadoras (el comité o el undersampling al 20 % ganaban con un reparto o un criterio).
+- **Lo que ganó es lo que baja la varianza o agrega señal nueva**: semillerío e historia larga. Agregar variables sin
+  información nueva, sacar variables o cambiar pesos no ayudó.
+- **El corte fijo es robusto.** El óptimo de cada mes salta mucho y el pasado no lo anticipa. Todo corte que intenta
+  seguirlo (por probabilidad, por calibración, por el mes anterior) hereda los errores del modelo en meses raros. El
+  3,2 % fijo está en la meseta de la curva y nunca se equivoca por mucho.
+- **Los meses con datos rotos pesan más que las mejoras chicas.** Ventanas más largas ganaban en meses normales y perdían
+  todo en un mes con variables rotas. Por eso el pipeline tiene controles de entrada y alerta de cambio de score.
+- **El tiempo también decide.** Varias ideas que empataban (modelo fino, zLightGBM, comité) costaban 1,4 a 3,5 veces
+  más y comían el margen contra los 15 minutos.
