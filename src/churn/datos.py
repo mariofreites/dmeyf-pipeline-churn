@@ -1,11 +1,11 @@
-"""Histórico crudo y clase rezagada (DuckDB), y variables: lags, deltas y ranking por mes (numpy)."""
+"""Histórico crudo y clase rezagada (DuckDB), y variables: lags, deltas, ranking por mes e historia más larga (numpy)."""
 import json
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .config import P, ID, NUM_THREADS, periodo, sumar
+from .config import CFG, P, ID, NUM_THREADS, periodo, sumar
 from .db import alerta
 
 
@@ -143,12 +143,50 @@ def _leer_mes(m, columnas, ranking, anuladas):
     return ids[orden], X
 
 
-def _variables_mes(m, columnas, ranking, anuladas, disponibles, cache):
-    """Tabla de variables de un mes: originales + lag1, delta1, lag2, delta2 de cada una.
+def _pendiente(V, ventana):
+    """Pendiente de mínimos cuadrados por fila sobre las últimas `ventana` columnas de V (meses seguidos, el último es
+    el actual). Los vacíos no cuentan; hacen falta al menos 2 valores."""
+    W = V[:, -ventana:]
+    x = np.arange(W.shape[1], dtype=np.float64)[None, :]
+    ok = ~np.isnan(W)
+    n = ok.sum(1)
+    xm = np.where(ok, x, 0).sum(1) / np.maximum(n, 1)
+    ym = np.where(ok, W, 0).sum(1) / np.maximum(n, 1)
+    dx = np.where(ok, x - xm[:, None], 0)
+    dy = np.where(ok, W - ym[:, None], 0)
+    sxx = (dx * dx).sum(1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where((n >= 2) & (sxx > 0), (dx * dy).sum(1) / sxx, np.nan)
 
-    Igual que la ventana de SQL (_sql_variables) sobre los 3 últimos archivos: lag1 es la fila anterior del cliente
-    (m-1, o m-2 si no estuvo en m-1) y lag2 existe solo si estuvo en m-1 y en m-2.
-    Cada mes se lee y rankea una sola vez (cache) y los lags salen de alinear los clientes.
+
+def variables_historia():
+    """Variables con historia más larga (config.yaml, variables.historia)."""
+    return list((CFG.get("variables") or {}).get("historia") or [])
+
+
+def _alinear(ids, previo):
+    """(está en el mes previo, posición en el mes previo) para cada cliente de `ids`. previo = (ids, X) o None."""
+    n = len(ids)
+    if previo is None or len(previo[0]) == 0:
+        return np.zeros(n, bool), np.zeros(n, np.int64)
+    pids = previo[0]
+    pos = np.searchsorted(pids, ids).clip(0, len(pids) - 1)
+    return pids[pos] == ids, pos
+
+
+def _variables_mes(m, columnas, ranking, anuladas, disponibles, cache, historia=(), cache_hist=None):
+    """Tabla de variables de un mes: originales + lag1, delta1, lag2, delta2 de cada una + historia más larga.
+
+    Lags: igual que la ventana de SQL (_sql_variables) sobre los 3 últimos archivos (lag1 es la fila anterior del
+    cliente: m-1, o m-2 si el cliente no estuvo en m-1; lag2 existe solo si estuvo en m-1 y en m-2), salvo cuando
+    falta el archivo de m-1 en el histórico: ahí lag1 queda vacío (no se toma m-2 como si fuera el mes anterior) y
+    lag2 es el valor de m-2.
+    Historia (para las columnas de `historia`, sobre el mismo valor: crudo o rankeado, anuladas en vacío):
+      _max6   máximo de los últimos 6 meses (m-5 .. m; con menos historia, lo que haya)
+      _rango6 máximo - mínimo de los últimos 6 meses
+      _pend4  pendiente (mínimos cuadrados) de los últimos 4 meses (m-3 .. m), con al menos 2 valores
+      _relc1  cambio relativo contra el mes anterior: (v - lag1) / (|v| + |lag1|); 0 si los dos son 0
+    Cada mes se lee y rankea una sola vez (cache, cache_hist) y los lags salen de alinear los clientes.
     """
     def leer(x):
         if x not in cache:
@@ -157,21 +195,17 @@ def _variables_mes(m, columnas, ranking, anuladas, disponibles, cache):
 
     ids, X = leer(m)
     n = len(ids)
-
-    def alinear(previo):
-        if previo is None or len(previo[0]) == 0:
-            return np.zeros(n, bool), np.zeros(n, np.int64)
-        pids = previo[0]
-        pos = np.searchsorted(pids, ids).clip(0, len(pids) - 1)
-        return pids[pos] == ids, pos
-
     p1, p2 = leer(sumar(m, -1)), leer(sumar(m, -2))
-    ok1, i1 = alinear(p1)
-    ok2, i2 = alinear(p2)
-    lag1_de_m2, lag2_ok = ~ok1 & ok2, ok1 & ok2
+    ok1, i1 = _alinear(ids, p1)
+    ok2, i2 = _alinear(ids, p2)
+    if p1 is None:  # falta el mes anterior en el histórico: lag1 vacío, lag2 = m-2
+        lag1_de_m2, lag2_ok = np.zeros(n, bool), ok2
+    else:
+        lag1_de_m2, lag2_ok = ~ok1 & ok2, ok1 & ok2
     nulo = np.full(n, np.nan)
     cols = {"numero_de_cliente": pa.array(ids), "foto_mes": pa.array(np.full(n, m, np.int32))}
     f32 = lambda a: pa.array(a.astype(np.float32), from_pandas=True)  # NaN -> nulo, como SQL
+    lag1 = {}
     for c in columnas:
         v = X[c]
         a1 = p1[1][c][i1] if p1 is not None and len(p1[0]) else nulo
@@ -183,6 +217,41 @@ def _variables_mes(m, columnas, ranking, anuladas, disponibles, cache):
         cols[f"{c}_delta1"] = f32(v - l1)
         cols[f"{c}_lag2"] = f32(l2)
         cols[f"{c}_delta2"] = f32(v - l2)
+        if c in historia:
+            lag1[c] = l1
+
+    if historia:
+        cache_hist = {} if cache_hist is None else cache_hist
+
+        def leer_hist(x):  # solo las columnas de historia; si el mes ya está leído completo, se reutiliza
+            if x not in cache_hist:
+                if cache.get(x) is not None:  # solo las columnas de historia: el resto se libera con `cache`
+                    cache_hist[x] = (cache[x][0], {c: cache[x][1][c] for c in historia})
+                else:
+                    cache_hist[x] = _leer_mes(x, historia, ranking, anuladas) if x in disponibles else None
+            return cache_hist[x]
+        meses = [leer_hist(sumar(m, -k)) for k in range(5, 0, -1)]   # m-5 .. m-1
+        alineados = [_alinear(ids, h) + (h,) for h in meses]
+        for c in historia:
+            V = np.full((n, 6), np.nan)
+            for j, (ok, pos, h) in enumerate(alineados):
+                if h is not None:
+                    V[:, j] = np.where(ok, h[1][c][pos], np.nan)
+            V[:, 5] = X[c]
+            hay = ~np.isnan(V).all(1)
+            mx = np.full(n, np.nan)
+            mn = np.full(n, np.nan)
+            mx[hay], mn[hay] = np.nanmax(V[hay], 1), np.nanmin(V[hay], 1)
+            # como en el experimento: el cambio relativo sale de los valores ya guardados en float32
+            a = X[c].astype(np.float32).astype(np.float64)
+            b = lag1[c].astype(np.float32).astype(np.float64)
+            den = np.abs(a) + np.abs(b)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                rel = np.where(den > 0, (a - b) / den, np.where(np.isnan(den), np.nan, 0.0))
+            cols[f"{c}_max6"] = f32(mx)
+            cols[f"{c}_rango6"] = f32(mx - mn)
+            cols[f"{c}_pend4"] = f32(_pendiente(V, 4))
+            cols[f"{c}_relc1"] = f32(rel)
     return pa.table(cols)
 
 
@@ -190,11 +259,16 @@ def calcular_variables(con, meses_salida, destino=None):
     """Escribe data/variables/<tipo>/<mes>.parquet para cada mes pedido (los lags salen del histórico).
 
     Con numpy: cada mes del histórico se lee y rankea una sola vez y los lags salen de alinear clientes.
-    Da lo mismo que _sql_variables (comparado valor por valor en tests/test_variables.py) y tarda unos segundos
-    por mes en vez de minutos. `destino` cambia la carpeta raíz (lo usan las pruebas).
+    Los lags dan lo mismo que _sql_variables (comparado valor por valor en tests/test_variables.py) y tarda unos
+    segundos por mes en vez de minutos. Las variables de historia (variables.historia en config.yaml) se agregan al
+    final, iguales en los dos tipos: A, B y C usan las mismas variables. `destino` cambia la carpeta raíz (pruebas).
     """
     disponibles = set(meses_historia())
     columnas = columnas_esperadas()
+    historia = variables_historia()
+    desconocidas = [c for c in historia if c not in columnas]
+    if desconocidas:
+        raise ValueError(f"variables.historia en config.yaml tiene columnas que no existen: {desconocidas}")
     anuladas = anuladas_por_mes(con)
     for m in meses_salida:
         if sumar(m, -1) not in disponibles or sumar(m, -2) not in disponibles:
@@ -202,17 +276,23 @@ def calcular_variables(con, meses_salida, destino=None):
     for tipo, ranking in TIPOS.items():
         carpeta = (destino or P.variables) / tipo
         carpeta.mkdir(parents=True, exist_ok=True)
-        cache = {}
+        cache, cache_hist = {}, {}
         for m in sorted(meses_salida):
             tmp = carpeta / f"{m}.parquet.tmp"
-            pq.write_table(_variables_mes(m, columnas, ranking, anuladas, disponibles, cache), tmp, compression="zstd")
+            tabla = _variables_mes(m, columnas, ranking, anuladas, disponibles, cache, historia, cache_hist)
+            pq.write_table(tabla, tmp, compression="zstd")
             tmp.replace(carpeta / f"{m}.parquet")
             for k in [k for k in cache if k < sumar(m, -1)]:
                 del cache[k]
+            for k in [k for k in cache_hist if k < sumar(m, -4)]:
+                del cache_hist[k]
 
 
 def calcular_variables_sql(con, meses_salida, destino=None):
-    """Versión anterior, con DuckDB (un mes por vez). Queda como referencia para comparar en las pruebas."""
+    """Versión anterior, con DuckDB (un mes por vez). Queda como referencia para comparar los lags en las pruebas.
+
+    No calcula las variables de historia, y si falta el archivo de m-1 toma m-2 como lag1 (la versión numpy lo deja
+    vacío): solo se compara con meses sin huecos en el histórico."""
     disponibles = set(meses_historia())
     columnas = columnas_esperadas()
     anuladas = anuladas_por_mes(con)

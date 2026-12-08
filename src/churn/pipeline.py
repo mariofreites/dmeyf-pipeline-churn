@@ -64,7 +64,7 @@ def bootstrap():
         chequeos.chequear_mes(con, m)
     datos.actualizar_clase(con)
 
-    log("3/6 Variables de 2019 (lags, deltas y ranking)")
+    log("3/6 Variables de 2019 (lags, deltas, ranking e historia)")
     datos.calcular_variables(con, rango(sumar(desde, 2), hasta))
 
     log("4/6 Entrenando las estrategias (puede tardar)")
@@ -79,7 +79,7 @@ def bootstrap():
         if nombre == "A":  # la importancia del baseline define qué variables son críticas en los chequeos
             por_variable = {}
             for f, g in imp.items():
-                base = re.sub(r"_(lag|delta)\d$", "", f)
+                base = re.sub(r"_(lag1|lag2|delta1|delta2|max6|rango6|pend4|relc1)$", "", f)
                 por_variable[base] = por_variable.get(base, 0) + g
             orden = sorted(por_variable.items(), key=lambda kv: -kv[1])
             con.executemany("INSERT INTO importancia VALUES (?, ?, ?)",

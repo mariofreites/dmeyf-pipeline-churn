@@ -26,6 +26,20 @@ modelo:              # hiperparámetros del baseline (dmeyf-experimentos-colabor
   meses_congelado: [201903, 201909]   # congeladas: hasta 201909 para respetar el hueco de 2 meses al puntuar 201911
   positivos: [BAJA+1, BAJA+2]
 
+variables:
+  # Historia más larga (EXPERIMENTOS.md): para estas 40 variables se agregan máximo y rango de los últimos 6 meses,
+  # tendencia de los últimos 4 y cambio relativo contra el mes anterior (_max6, _rango6, _pend4, _relc1: 160 más).
+  # Son las 40 más importantes (sumando sus lags y deltas) de B entrenada con 201903-201904. Las usan A, B y C.
+  historia: [
+    ctrx_quarter, mcaja_ahorro, Visa_status, mtarjeta_visa_consumo, mcuentas_saldo, ctarjeta_visa_transacciones,
+    Visa_Finiciomora, mcuenta_corriente, mprestamos_personales, Visa_mpagospesos, mactivos_margen,
+    cdescubierto_preacordado, mpasivos_margen, mrentabilidad_annual, ctarjeta_visa, cproductos, mrentabilidad,
+    Visa_mpagominimo, mpayroll, cpayroll_trx, Visa_mfinanciacion_limite, mcomisiones, Visa_Fvencimiento,
+    Master_mfinanciacion_limite, Visa_mconsumospesos, cliente_edad, Visa_msaldototal,
+    mttarjeta_visa_debitos_automaticos, Visa_cconsumos, Master_Fvencimiento, Visa_msaldopesos, mcomisiones_otras,
+    chomebanking_transacciones, Visa_mlimitecompra, ccomisiones_otras, Visa_fechaalta, mcuenta_debitos_automaticos,
+    mcomisiones_mantenimiento, Master_fechaalta, Master_mlimitecompra]
+
 estrategias:
   # Semillerío: cada estrategia promedia las probabilidades de varias semillas. En el walk forward de 2019
   # (EXPERIMENTOS.md) 10 semillas le ganaron a 1 en los 5 meses (+2 %); con 20 ya no mejora.
@@ -45,7 +59,7 @@ estrategias:
     ranking: true
     ventana_meses: 6          # últimos meses con clase conocida
     fraccion_continua: 0.10   # undersampling de CONTINUA (todas las bajas entran)
-    semillas: [101737, 303011, 602909, 707717, 906007]   # 5 semillas (se reentrena cada mes: 10 no entran en los 15 min)
+    semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376]   # se reentrena cada mes
 
 decision:
   inicial: B                  # campeona hasta que haya ganancia real para comparar

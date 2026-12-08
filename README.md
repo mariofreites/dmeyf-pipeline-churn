@@ -12,7 +12,7 @@ input/202007.csv
   1 ingesta     guarda el mes en data/historia/ (parquet) y lo registra para no procesarlo dos veces
   2 chequeos    columnas faltantes, nulos, ceros, variables rotas y drift (PSI) contra 2019
   3 clase       con el mes M en el histórico ya se sabe quién de M-2 fue BAJA+2: ganancia real con rezago
-  4 variables   lags y deltas (como el baseline) y, aparte, montos rankeados dentro del mes
+  4 variables   lags y deltas (como el baseline), montos rankeados dentro del mes e historia de 6 meses
   5 reentreno   las estrategias que reentrenan suman el mes que acaba de tener clase
   6 scoring     cada estrategia predice el mes
   7 decisión    elige la campeona y escribe output/churn_202007.csv
@@ -31,9 +31,15 @@ decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
 
 | | Variables | ¿Reentrena? | Para qué |
 |---|---|---|---|
-| A | lags y deltas (baseline tal cual) | No, 201903–201909 | control: muestra cómo se degrada un modelo fijo |
-| C | lags y deltas con montos rankeados por mes | No, 201903–201909 | cuánto aporta el ranking contra la inflación |
-| B | lags y deltas con montos rankeados por mes | Sí, últimos 6 meses con clase, todas las bajas y 10 % de CONTINUA | cuánto aporta reentrenar |
+| A | lags y deltas (baseline) + historia | No, 201903–201909 | control: muestra cómo se degrada un modelo fijo |
+| C | lags y deltas con montos rankeados por mes + historia | No, 201903–201909 | cuánto aporta el ranking contra la inflación |
+| B | lags y deltas con montos rankeados por mes + historia | Sí, últimos 6 meses con clase, todas las bajas y 10 % de CONTINUA | cuánto aporta reentrenar |
+
+Las tres usan las mismas variables (A sin rankear los montos) y promedian 10 semillas. **Historia:** para las 40
+variables más importantes (`variables.historia` en `config.yaml`) se agregan máximo y rango de los últimos 6 meses
+(`_max6`, `_rango6`), tendencia de los últimos 4 (`_pend4`) y cambio relativo contra el mes anterior (`_relc1`); ver
+[EXPERIMENTOS.md](EXPERIMENTOS.md). Si falta un mes en el histórico, los lags y la historia que caen en ese mes quedan
+vacíos (no se usa el de dos meses antes como si fuera el anterior).
 
 Todas respetan el hueco de 2 meses de la clase: para puntuar el mes m solo se entrena con meses ≤ m-2. Por eso las
 congeladas terminan en 201909 (lo primero que puntúan es 201911) y, en el bootstrap, B se entrena dos veces:
@@ -52,6 +58,9 @@ con todas las filas y cada semilla usa un `subset` (el binning se calcula sobre 
 **Chequeos:** detectan y avisan. Una variable faltante o rota (99 % de ceros o nulos, o un salto de más de 30 puntos
 contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. La severidad
 depende de la importancia de la variable en el baseline. Todos los umbrales están en `config.yaml`.
+
+**Estabilidad del score** (tablero): PSI de las probabilidades de A y C contra las de 201911–201912; el de B, contra
+su propio mes anterior, porque B cambia de modelo cada mes y contra 2019 daba falsas alarmas.
 
 **Controles de la salida** (`src/churn/controles.py`, solo alertan: nunca cortan la corrida ni cambian la salida).
 Después de escribir `output/churn_<mes>.csv` se relee el archivo y se controla:
@@ -78,7 +87,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.bashrc
 git clone https://github.com/mariofreites/dmeyf-pipeline-churn.git ~/dmeyf-pipeline-churn
 cd ~/dmeyf-pipeline-churn
 uv sync
-uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga 2019, entrena A, B y C (~2,5-3 h: A y C con 10 semillas)
+uv run churn bootstrap        # baja el dataset si no está en ~/datasets, carga 2019, entrena A, B y C (~2,5-3,5 h: 10 semillas cada una)
 ```
 
 ## Operación
@@ -114,7 +123,7 @@ con doble clic (es un solo archivo que funciona sin internet).
 |---|---|
 | Un mes ya procesado | Lo saltea (para reprocesar: `reset --desde <mes>`) |
 | Un mes anterior al último procesado | Lo saltea y explica cómo incorporarlo (`reset --desde <mes>` y volver a copiar los siguientes) |
-| Un mes salteado (llega 202009 sin 202008) | Lo procesa, con alerta alta: los lags quedan incompletos |
+| Un mes salteado (llega 202009 sin 202008) | Lo procesa, con alerta alta: lo que cae en el mes faltante (lag1 de 202009, lag2 de 202010) queda vacío |
 | Nombre que no es `<yyyymm>.csv` (`churn_202007.csv`, `202013.csv`) | Lo ignora y lo avisa |
 | Un archivo que se está copiando (`watch`) | Espera a que no cambie por 5 segundos |
 | Separado por `;` o tabs | Detecta el separador y lo procesa, con alerta |
@@ -157,7 +166,9 @@ CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006  
 **Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12, antes del semillerío): 202001 5,4 min ·
 202002 4,7 · 202003 6,8 · 202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min. Con el semillerío (7/12, medido en
 4 CPU con todos los clientes): variables 10 s, reentreno de B con 5 semillas 3,4 min, predicción de los 25 modelos
-unos 3,5 min; se esperan unos 7 a 9 minutos por mes.
+unos 3,5 min; se esperan unos 7 a 9 minutos por mes. Desde el 8/12 B usa 10 semillas y las tres estrategias suman las
+variables de historia (cada modelo tarda ~24 % más): el margen contra los 15 minutos se achica; los tiempos nuevos se
+miden en la reconstrucción de desktop-jr.
 
 **Si algo sale mal**
 
@@ -287,7 +298,7 @@ Correrlas antes de mergear un cambio al pipeline.
 config.yaml            todo lo configurable: meses, ganancia, corte, hiperparámetros, estrategias, umbrales
 src/churn/cli.py       el comando `churn`
 src/churn/pipeline.py  bootstrap, los 8 pasos y el orquestador
-src/churn/datos.py     histórico, clase rezagada y variables (DuckDB)
+src/churn/datos.py     histórico y clase rezagada (DuckDB); variables: lags, ranking e historia (numpy)
 src/churn/chequeos.py  calidad de datos y drift
 src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla en config.yaml)
 src/churn/ganancia.py  ganancia, corte y métricas
