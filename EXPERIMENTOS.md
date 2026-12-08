@@ -1,6 +1,6 @@
 # Experimentos
 
-Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **25 ideas**; adoptamos 7
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **27 ideas**; adoptamos 7
 (4 mejoran la ganancia; las otras 3 son de velocidad, robustez o reporte). Casi todo lo demás quedó dentro del ruido
 o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
@@ -26,7 +26,7 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 13 | Corte adaptable, 3 variantes | −0,6 % a −1,9 % | pierde 4 de 5 | Descartada |
 | 14 | Corte por mes, 6 variantes (E1-E6) | Mejor variante −0,2 %; las demás hasta −17 % | ninguna pareja | Descartada |
 | 15 | Ventana de entrenamiento de 9 meses (contra 6) | −1,3 % | — | Descartada |
-| 16 | Ventana de 12 meses (contra 6) | −0,5 % | 4 de 6, pero pierde fuerte en un mes | Descartada |
+| 16 | Ventana de 12 meses (contra 6) | −0,5 % | gana la mayoría, pero pierde fuerte en un mes | Descartada |
 | 17 | Comité de ventanas (5 semillas con 6 meses + 5 con 12) | +0,3 % en promedio de repartos; el intervalo incluye 0 | — | Descartada |
 | 18 | Peso a meses recientes (exponencial / lineal) | +0,05 % / −0,27 % | 3 de 5 | Descartada |
 | 19 | Ensamble A+B+C | −0,3 % | 2 de 5 | Descartada |
@@ -36,6 +36,8 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 23 | Elegir la campeona por máximo o promedio de curva | Igual que el criterio actual | — | Se mantiene el actual |
 | 24 | Canaritos asesinos (selección fija D1 / mensual D2) | −1,0 % a −1,8 % / −1,4 % | 0-1 de 5 | Descartada |
 | 25 | zLightGBM (canaritos 1 a 1) | −2,2 %, 2-3,5 veces más lento | 1 de 5 | Descartada |
+| 26 | Hiperparámetros de B: `min_data_in_leaf` 1000 o `learning_rate` 0,03 con 300 iteraciones | +1,65 M en el ensamble (menos que el ruido); pareada −0,9 M y −1,7 M | 3 de 4 | Descartada; `learning_rate` 0,03 queda de plan B por velocidad |
+| 27 | Revisión del corte fijo de 3,2 % con el modelo actual | ~5 M por mes debajo del óptimo (que mira la clase); ~3 M arriba del corte por curva | — | Se mantiene 3,2 % |
 
 ## Cómo medimos
 
@@ -101,6 +103,11 @@ si el score cambió de golpe. Solo reporte.
   competencia: −2,2 % (t = −5,3), gana 1 de 5; con las 216 variables de D1, −2,5 %. Tarda 2-3,5 veces más y con 10
   semillas no entra en 15 minutos. No hicimos una bayesiana nueva: perder 4 de 5 meses por 2 % es mucho para darlo vuelta.
   El script de compilación quedó probado (`experimentos/zlightgbm/codigo/compilar_zlightgbm.sh` en la carpeta del equipo).
+- *Hiperparámetros de B* con el modelo actual, a mano (sin bayesiana): `min_data_in_leaf` 1000 y `learning_rate` 0,03
+  con 300 iteraciones, contra la configuración actual. Las dos suman +1,65 M por mes en el ensamble, menos que el ruido,
+  y pierden en la comparación pareada (−0,9 M y −1,7 M por semilla). Esta prueba se midió con menos meses y una regla
+  más laxa (ganar 3 de 4 meses por más de 3 M); no pasa ni esa. `learning_rate` 0,03 empata y es unas 3 veces más rápido
+  (13 s contra 36 s por modelo): queda como plan B si un mes se acerca a 11-12 minutos.
 - *Canaritos asesinos* (selección de variables con 20 % de canaritos, voto 2 de 3, como en la primera competencia).
   D1, selección fija una vez: con corte media + 2 desvíos (216 variables) −1,0 % (t = −3,3, gana 1 de 5); con media
   + 1 desvío (160) −1,8 % (0 de 5). D2, reselección cada mes: −1,4 % (t = −5,1), pierde 5 de 5. Única ventaja:
@@ -133,9 +140,11 @@ si el score cambió de golpe. Solo reporte.
   últimos 3 meses, mezcla con el fijo y meseta de la curva suavizada. Se midieron en dos tandas de meses: ninguna gana
   en las dos. La mejor, la meseta (E6), −0,2 % y −0,1 %; las que siguen a la suma de probabilidades pierden hasta −17 %
   porque el modelo sobreestima las bajas cuando el mes cambia.
+- *Revisión del 3,2 % con el modelo actual*: queda unos 5 M por mes debajo del óptimo de cada mes (que es optimista,
+  porque mira la clase del mismo mes) y le gana unos 3 M al corte por curva. Se mantiene.
 
 **No probadas:** optimización bayesiana de hiperparámetros (no entra en los 15 minutos y los hiperparámetros del
-baseline ya rinden; las ideas se midieron con ellos, sin retunear).
+baseline ya rinden; las ideas se midieron con ellos, sin retunear). Solo se probaron a mano dos variantes de B (fila 26).
 
 ## Aprendizajes
 
