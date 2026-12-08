@@ -129,17 +129,45 @@ def _perfil_contactados(q, mes, decisiones):
 
 
 # ---- datos del tablero (van como JSON en la página) ---------------------------------------
+DECILES = np.linspace(0.1, 0.9, 9)
+
+
+def _psi_cubos(ref, act):
+    """PSI de `act` contra `ref` en los deciles de `ref` (mismos cubos que _psi_score: p <= borde)."""
+    bordes = np.unique(np.quantile(ref, DECILES))
+    p = [np.clip(np.bincount(np.searchsorted(bordes, v, side="left"), minlength=len(bordes) + 1) / len(v), 1e-4, None)
+         for v in (np.asarray(ref, float), np.asarray(act, float))]
+    return float(np.sum((p[1] - p[0]) * np.log(p[1] / p[0])))
+
+
+def _psi_contra_anterior(q, estrategia, prod):
+    """PSI del score de una estrategia que reentrena (B) contra su propio mes puntuado anterior.
+
+    Contra 2019 no sirve: B cambia de modelo todos los meses y su score se corre aunque los datos estén bien (en el
+    ensayo de clase daba 0,25 / 0,50 / 0,82 en 202007-09, falsa alarma, mientras A y C quedaban en 0,06 o menos)."""
+    pred = q(f"SELECT mes, probabilidad FROM predicciones WHERE estrategia = '{estrategia}'")
+    por_mes = {int(m): g["probabilidad"].to_numpy() for m, g in pred.groupby("mes")}
+    out = {}
+    for m in prod:
+        previos = [x for x in por_mes if x < m]
+        if m in por_mes and previos and len(por_mes[m]) and len(por_mes[max(previos)]):
+            out[str(m)] = _num(_psi_cubos(por_mes[max(previos)], por_mes[m]))
+    return out
+
+
 def _psi_score(q, estrategias, prod):
-    """PSI de las probabilidades de cada estrategia en cada mes procesado contra los meses puntuados antes del primero
-    (los del bootstrap: 201911-201912), en deciles de esa referencia. No necesita la clase: avisa el mismo día."""
+    """PSI de las probabilidades de cada estrategia en cada mes procesado, en deciles de la referencia. No necesita la
+    clase: avisa el mismo día. Referencia: las congeladas (A, C), los meses puntuados antes del primero (los del
+    bootstrap: 201911-201912); las que reentrenan (B), su propio mes anterior (_psi_contra_anterior)."""
     if not prod:
         return {}
     primero = min(prod)
     ref = q(f"""SELECT estrategia, quantile_cont(probabilidad, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) AS q
                 FROM predicciones WHERE mes < {primero} GROUP BY estrategia""")
-    out = {}
+    out = {e: _psi_contra_anterior(q, e, prod) for e in estrategias
+           if (CFG["estrategias"].get(e) or {}).get("reentrena")}
     for r in ref.itertuples():
-        if r.estrategia not in estrategias:
+        if r.estrategia not in estrategias or r.estrategia in out:
             continue
         bordes = sorted({float(x) for x in r.q})
         caso = "CASE " + " ".join(f"WHEN probabilidad <= {b:.17g} THEN {i}" for i, b in enumerate(bordes)) + f" ELSE {len(bordes)} END"
@@ -485,7 +513,7 @@ PAGINA = """<!doctype html><html lang="es"><head><meta charset="utf-8">
     <p class="q">¿Acertamos con los que llamamos? ¿A cuántos de los que se iban llegamos?</p><div class="fig" id="f_pc"></div></div>
   <div class="panel"><div class="ph"><h2>¿Sirvió elegir campeona?</h2><span class="i" title="Cada mes se entrega una sola estrategia. Punto lleno: la entregada. Círculo vacío: la mejor de ese mes, que solo se sabe dos meses después.">i</span></div>
     <p class="q" id="q_dec"></p><div class="fig" id="f_dec"></div></div>
-  <div class="panel"><div class="ph"><h2>Estabilidad del score</h2><span class="i" title="PSI de las probabilidades de cada estrategia contra los meses puntuados en el bootstrap (201911-201912). Menos de 0,10 estable; más de 0,25 cambio fuerte. No necesita la clase: avisa el mismo día que llega el archivo.">i</span></div>
+  <div class="panel"><div class="ph"><h2>Estabilidad del score</h2><span class="i" title="PSI de las probabilidades de cada estrategia. A y C (congeladas): contra los meses puntuados en el bootstrap (201911-201912). B (reentrena cada mes, su score se corre aunque los datos estén bien): contra su propio mes anterior. Menos de 0,10 estable; más de 0,25 cambio fuerte. No necesita la clase: avisa el mismo día que llega el archivo.">i</span></div>
     <p class="q">¿El modelo puntúa distinto que antes? (escala logarítmica)</p><div class="fig" id="f_psi"></div></div>
   <div class="panel"><div class="ph"><h2>Salud de los datos</h2><span class="i" title="Las 10 variables más importantes del modelo. Gris: estable. Ámbar: a vigilar (PSI > 0,10). Dorado: drift fuerte (PSI > 0,25). Rojo: vino rota y se anuló ese mes.">i</span></div>
     <p class="q">¿Vienen bien las variables que más pesan?</p><div class="fig" id="f_dat"></div></div>
