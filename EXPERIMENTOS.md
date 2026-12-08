@@ -1,6 +1,6 @@
 # Experimentos
 
-Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **25 ideas**; adoptamos 7
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **27 ideas**; adoptamos 7
 (4 mejoran la ganancia; las otras 3 son de velocidad, robustez o reporte). Casi todo lo demás quedó dentro del ruido
 o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
@@ -25,8 +25,8 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 12 | Corte fijo de 2,8 % a 3,6 % | Meseta: ±0,5 % | ninguno parejo | Se mantiene 3,2 % |
 | 13 | Corte adaptable, 3 variantes | −0,6 % a −1,9 % | pierde 4 de 5 | Descartada |
 | 14 | Corte por mes, 6 variantes (E1-E6) | Mejor variante −0,2 %; las demás hasta −17 % | ninguna pareja | Descartada |
-| 15 | Ventana de entrenamiento de 9 meses (contra 6) | −1,3 % | — | Descartada |
-| 16 | Ventana de 12 meses (contra 6) | −0,5 % | 4 de 6, pero pierde fuerte en un mes | Descartada |
+| 15 | Ventana de entrenamiento de 9 meses (contra 6) | −1,3 % | — | Descartada; pendiente de verificar que no use etiquetas de 2020 |
+| 16 | Ventana de 12 meses (contra 6) | −0,5 % | 4 de 6, pero pierde fuerte en un mes | Descartada; pendiente de verificar que no use etiquetas de 2020 |
 | 17 | Comité de ventanas (5 semillas con 6 meses + 5 con 12) | +0,3 % en promedio de repartos; el intervalo incluye 0 | — | Descartada |
 | 18 | Peso a meses recientes (exponencial / lineal) | +0,05 % / −0,27 % | 3 de 5 | Descartada |
 | 19 | Ensamble A+B+C | −0,3 % | 2 de 5 | Descartada |
@@ -36,6 +36,11 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 23 | Elegir la campeona por máximo o promedio de curva | Igual que el criterio actual | — | Se mantiene el actual |
 | 24 | Canaritos asesinos (selección fija D1 / mensual D2) | −1,0 % a −1,8 % / −1,4 % | 0-1 de 5 | Descartada |
 | 25 | zLightGBM (canaritos 1 a 1) | −2,2 %, 2-3,5 veces más lento | 1 de 5 | Descartada |
+| 26 | Hiperparámetros de B con el modelo actual: `min_data_in_leaf` 1000 y `learning_rate` 0,03 con 300 iteraciones, contra B actual | Las dos +1,65 M en el ensamble (menos que el ruido); pareada −0,9 M y −1,7 M; `learning_rate` 0,03 empata y es ~3 veces más rápido (13 s contra 36 s por modelo) | 3 de 4 | Descartada (se mantiene la config actual); `learning_rate` 0,03 es el plan B si 202001 se acerca a 11-12 min |
+| 27 | Revisión del corte fijo de 3,2 % con el modelo actual | Pierde ~5 M por mes contra el óptimo (optimista: mira la clase del mismo mes) y le gana ~3 M al corte por curva | — | Descartada (se mantiene la config actual: 3,2 %) |
+
+Todas las estrategias, modelos e hiperparámetros se definieron solo con datos de 201901–201912, validando con
+walk-forward sobre 2019.
 
 ## Cómo medimos
 
@@ -49,7 +54,7 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
   reproduciendo la referencia exacta). Así el ruido de la semilla se cancela.
 - **Métrica principal**: ganancia con el corte del pipeline (3,2 % de los clientes). También el máximo de la curva y el AUC.
 - **Regla para adoptar**: ganar en al menos 4 de 5 meses y que la diferencia supere el ruido entre semillas (t ≥ 2). El
-  ruido entre semillas es de unos 4-5 M por mes, alrededor del 2 % de la ganancia.
+  ruido entre semillas es de ±3 M por mes.
 
 Código en [`experimentos/walk_forward/`](experimentos/walk_forward/) y
 [`experimentos/eleccion_campeona/`](experimentos/eleccion_campeona/); `churn lab` sirve para correr variantes.
@@ -139,7 +144,7 @@ baseline ya rinden; las ideas se midieron con ellos, sin retunear).
 
 ## Aprendizajes
 
-- **Casi todo cae en el ruido.** El ruido entre semillas es de 4-5 M por mes (~2 %), y la mayoría de las ideas movió
+- **Casi todo cae en el ruido.** El ruido entre semillas es de ±3 M por mes, y la mayoría de las ideas movió
   menos que eso. Por eso comparamos pareado y con varias semillas: con un solo mes y una semilla, varias de las
   descartadas hubieran parecido ganadoras (el comité o el undersampling al 20 % ganaban con un reparto o un criterio).
 - **Lo que ganó es lo que baja la varianza o agrega señal nueva**: semillerío e historia larga. Agregar variables sin
