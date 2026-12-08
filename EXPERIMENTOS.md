@@ -48,6 +48,28 @@ volvieron a optimizar al cambiar las variables, y eso acá no se hizo.
 - *Undersampling al 10 % o 20 %*: lo más caro de correr y lo más incierto.
 - *Optimización bayesiana*: no se puede usar 2020 y no entra en los 15 minutos.
 
+## Hiperparámetros de B (8/12/2026)
+
+Con `churn lab` sobre una carpeta aparte (`experimentos/preparar_lab.py` corre solo los pasos 1, 2, 3 y 5 del
+bootstrap, en 3,7 minutos) se probaron cuatro variantes de los hiperparámetros de B contra los de `config.yaml`
+(`experimentos/hp_b.yaml`). Configuración: variables rank, ventana de 6 meses (que de 201906 a 201909 son en realidad
+2 a 5 meses), 10 % de CONTINUA, 5 semillas, corte fijo de 3,2 %. Resumen en `experimentos/hp_b_resumen.csv`
+(`hp_b_resumen.py`). **Ninguna cumple el criterio** (gana en 3 o 4 de los 4 meses y por más de 3 M), así que no se
+corrió el control en 201910 y **se mantienen los hiperparámetros actuales**.
+
+| Variante | Diferencia media por mes | Meses que gana | Diferencia pareada (20 pares) | Segundos por modelo |
+|---|---|---|---|---|
+| `num_leaves` 127 | 0,0 M (mismas ganancias con corte fijo) | 0 de 4 | 0,0 ± 0,0 M | 30 (igual) |
+| `learning_rate` 0,03 y 300 iteraciones | −1,1 M | 1 de 4 | −2,4 ± 3,9 M | **11** (contra 30) |
+| `min_data_in_leaf` 1000 (escalado, ~200 por hoja) | +1,9 M | 3 de 4 | +0,1 ± 6,5 M | 54 |
+| `feature_fraction` 0,4 | −1,1 M | 1 de 4 | −0,05 ± 5,8 M | 24 |
+
+Con 10 % de CONTINUA B entrena con ~100 mil filas, y el `min_data_in_leaf` escalado (~500) es lo que limita el tamaño
+de los árboles: por eso bajar `num_leaves` a 127 da las mismas ganancias con corte fijo. `min_data_in_leaf` 1000 gana
+3 de 4 meses, pero por menos que el ruido, sin ventaja pareada por semilla, y tarda 1,8 veces más. Si B llegara a
+quedar justa con los 15 minutos, `learning_rate` 0,03 con 300 iteraciones es casi 3 veces más rápida y pierde poco
+(dentro del ruido por mes, aunque pierde en 4 de las 5 semillas).
+
 ## Rendimiento: variables con numpy
 
 No cambia el modelo. El cálculo de lags, deltas y ranking pasó de DuckDB a numpy (`src/churn/datos.py`): cada mes se

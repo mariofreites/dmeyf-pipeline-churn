@@ -1,0 +1,5 @@
+conjunto,variante,referencia,meses,meses_gana,ganancia_ref,ganancia_variante,dif_media_ensamble,dif_pareada_media,dif_pareada_desvio,pares,pares_gana,semillas_gana,semillas,auc_dif,seg_modelo_ref,seg_modelo_variante,dif_201906,dif_201907,dif_201908,dif_201909,dif_semilla_101737,dif_semilla_303011,dif_semilla_602909,dif_semilla_707717,dif_semilla_906007,cumple
+walk_forward_201906_201909,b_ff_04,b_actual,4,1,250.2569,249.1569,-1.1,-0.055,5.793,20,10,2,5,0.0002,30.2958,24.2513,-3.3,-1.1,1.1,-1.1,-0.55,-0.825,1.1,2.75,-2.75,False
+walk_forward_201906_201909,b_hojas_127,b_actual,4,0,250.2569,250.2569,0.0,0.0,0.0,20,0,0,5,0.0,30.2958,29.5526,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,False
+walk_forward_201906_201909,b_lr_alto,b_actual,4,1,250.2569,249.1569,-1.1,-2.365,3.8483,20,6,1,5,0.0,30.2958,10.7292,1.1,-2.2,-2.2,-1.1,-3.575,-4.4,-1.1,-3.025,0.275,False
+walk_forward_201906_201909,b_min_data_1000,b_actual,4,3,250.2569,252.1819,1.925,0.11,6.5409,20,13,2,5,-0.0006,30.2958,53.6613,-1.1,2.2,3.3,3.3,-2.75,1.1,-3.025,-0.0,5.225,False

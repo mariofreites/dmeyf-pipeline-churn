@@ -1,0 +1,50 @@
+# Hiperparámetros de B en el laboratorio (walk forward 201906-201909, variables rank, ventana 6, 10 % de CONTINUA,
+# 5 semillas). b_actual es la referencia: los hiperparámetros de config.yaml.
+# Correr: CHURN_HOME=~/lab uv run churn lab experimentos/hp_b.yaml
+# Ojo: con 10 % de CONTINUA B entrena con ~100 mil filas, así que min_data_in_leaf escalado queda en ~500
+# y las 545 hojas casi no se alcanzan: el límite efectivo del árbol es min_data_in_leaf.
+experimentos:
+  - nombre: b_actual
+    descripcion: Referencia, hiperparámetros de config.yaml
+    tipo: rank
+    ventana_meses: 6
+    fraccion_continua: 0.10
+    semillas: [101737, 303011, 602909, 707717, 906007]
+    meses_evaluacion: [201906, 201907, 201908, 201909]
+
+  - nombre: b_hojas_127
+    descripcion: Árboles más chicos (num_leaves 127), lo que min_data_in_leaf ya impone en la práctica
+    tipo: rank
+    ventana_meses: 6
+    fraccion_continua: 0.10
+    semillas: [101737, 303011, 602909, 707717, 906007]
+    meses_evaluacion: [201906, 201907, 201908, 201909]
+    hiperparametros: {num_leaves: 127}
+
+  - nombre: b_lr_alto
+    descripcion: learning_rate 0.03 con 300 iteraciones (lr x iteraciones ~9, igual que el baseline), ~3 veces menos árboles
+    tipo: rank
+    ventana_meses: 6
+    fraccion_continua: 0.10
+    semillas: [101737, 303011, 602909, 707717, 906007]
+    meses_evaluacion: [201906, 201907, 201908, 201909]
+    hiperparametros: {learning_rate: 0.03}
+    iteraciones: 300
+
+  - nombre: b_min_data_1000
+    descripcion: min_data_in_leaf 1000 (escalado, ~200 filas por hoja), deja crecer más los árboles
+    tipo: rank
+    ventana_meses: 6
+    fraccion_continua: 0.10
+    semillas: [101737, 303011, 602909, 707717, 906007]
+    meses_evaluacion: [201906, 201907, 201908, 201909]
+    hiperparametros: {min_data_in_leaf: 1000}
+
+  - nombre: b_ff_04
+    descripcion: feature_fraction 0.4, más regularización y más diversidad entre semillas (lags y deltas correlacionados)
+    tipo: rank
+    ventana_meses: 6
+    fraccion_continua: 0.10
+    semillas: [101737, 303011, 602909, 707717, 906007]
+    meses_evaluacion: [201906, 201907, 201908, 201909]
+    hiperparametros: {feature_fraction: 0.4}

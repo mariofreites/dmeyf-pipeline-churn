@@ -39,11 +39,8 @@ def dataset():
     return ruta
 
 
-def bootstrap():
-    P.crear()
-    if P.db.exists():
-        raise SystemExit("Ya hay un pipeline en data/. Para empezar de cero: uv run churn reset --todo")
-    con = conectar()
+def cargar_historia(con):
+    """Paso 1 del bootstrap: carga los meses del bootstrap (2019) al histórico y los registra."""
     set_meta(con, "muestra", MUESTRA)
     desde, hasta = CFG["datos"]["meses_bootstrap"]
     log(f"1/6 Cargando {desde}-{hasta} al histórico (muestra de clientes: {MUESTRA:.0%})")
@@ -58,14 +55,42 @@ def bootstrap():
         con.execute("INSERT INTO registro VALUES (?, 'bootstrap', ?, now(), now(), 'bootstrap', 0)", [m, n])
     con.execute("DROP TABLE crudo")
 
+
+def referencia_chequeos_clase(con):
+    """Paso 2 del bootstrap: referencia de drift, chequeos de cada mes (anula variables rotas) y clase."""
+    desde, hasta = CFG["datos"]["meses_bootstrap"]
     log("2/6 Referencia de 2019 para drift, chequeos de cada mes de 2019 y clase")
     chequeos.armar_referencia(con)
     for m in rango(desde, hasta):  # las variables rotas de 2019 (201905, 201910) se anulan antes de entrenar
         chequeos.chequear_mes(con, m)
     datos.actualizar_clase(con)
 
+
+def variables_bootstrap(con):
+    """Paso 3 del bootstrap: lags, deltas y ranking de los meses del bootstrap (desde el tercero)."""
+    desde, hasta = CFG["datos"]["meses_bootstrap"]
     log("3/6 Variables de 2019 (lags, deltas y ranking)")
     datos.calcular_variables(con, rango(sumar(desde, 2), hasta))
+
+
+def guardar_fraccion_envios(con):
+    """Paso 5 del bootstrap: proporción de envíos del baseline (meta `fraccion_envios`)."""
+    log("5/6 Corte: misma proporción de clientes que el baseline")
+    n_base = con.execute(f"SELECT count(*) FROM read_parquet('{datos.archivo_historia(CFG['corte']['mes_baseline']).as_posix()}')").fetchone()[0]
+    fraccion = CFG["corte"]["envios_baseline"] / (n_base / MUESTRA) if MUESTRA < 1 else CFG["corte"]["envios_baseline"] / n_base
+    set_meta(con, "fraccion_envios", fraccion)
+    log(f"   se envía al {fraccion:.2%} de los clientes de cada mes")
+
+
+def bootstrap():
+    P.crear()
+    if P.db.exists():
+        raise SystemExit("Ya hay un pipeline en data/. Para empezar de cero: uv run churn reset --todo")
+    con = conectar()
+    cargar_historia(con)
+    referencia_chequeos_clase(con)
+    variables_bootstrap(con)
+    hasta = CFG["datos"]["meses_bootstrap"][1]
 
     log("4/6 Entrenando las estrategias (puede tardar)")
     etiquetados = etiquetados_con_variables(con)
@@ -85,11 +110,7 @@ def bootstrap():
             con.executemany("INSERT INTO importancia VALUES (?, ?, ?)",
                             [(v, g, i + 1) for i, (v, g) in enumerate(orden)])
 
-    log("5/6 Corte: misma proporción de clientes que el baseline")
-    n_base = con.execute(f"SELECT count(*) FROM read_parquet('{datos.archivo_historia(CFG['corte']['mes_baseline']).as_posix()}')").fetchone()[0]
-    fraccion = CFG["corte"]["envios_baseline"] / (n_base / MUESTRA) if MUESTRA < 1 else CFG["corte"]["envios_baseline"] / n_base
-    set_meta(con, "fraccion_envios", fraccion)
-    log(f"   se envía al {fraccion:.2%} de los clientes de cada mes")
+    guardar_fraccion_envios(con)
 
     log("6/6 Puntuando 201911 y 201912, para tener ganancia real desde que entra 202001")
     for m in (sumar(hasta, -1), hasta):
