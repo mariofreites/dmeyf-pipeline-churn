@@ -38,6 +38,9 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 25 | zLightGBM (canaritos 1 a 1) | −2,2 %, 2-3,5 veces más lento | 1 de 5 | Descartada |
 | 26 | Hiperparámetros de B: `min_data_in_leaf` 1000 o `learning_rate` 0,03 con 300 iteraciones | +1,65 M en el ensamble (menos que el ruido); pareada −0,9 M y −1,7 M | 3 de 4 | Descartada; `learning_rate` 0,03 queda de plan B por velocidad |
 | 27 | Revisión del corte fijo de 3,2 % con el modelo actual | ~5 M por mes debajo del óptimo (que mira la clase); ~3 M arriba del corte por curva | — | Se mantiene 3,2 % |
+| 28 | Variables rotas del mes puntuado imputadas con el mes anterior del cliente | Empata en meses con rotas poco importantes; +5,7 % (t = 5,3) en B y +11 % en C en el mes con 32 rotas | no pierde ninguno | **Adoptada** |
+| 29 | Optimización bayesiana de hiperparámetros de B (Optuna, 281 pruebas) | Mejor candidata +0,2 % (t = 0,6) en la verificación | 3 de 5 | Descartada; B sigue con los del baseline |
+| 30 | Optimización bayesiana de hiperparámetros de C (Optuna) | +2,2 % (t = 5,4) en la búsqueda; en la segunda tanda de meses +0,2 % (t = 0,5) y −22 M en el mes roto sin imputar | 3 de 6 | Descartada; C sigue con los del baseline |
 
 ## Cómo medimos
 
@@ -86,6 +89,16 @@ número de ganancia.
 **7. PSI de B contra su mes anterior.** *Por qué:* B reentrena cada mes, y su PSI contra el modelo original daba
 alarmas falsas (0,25 a 0,82) mientras A y C quedaban en 0,06 o menos. Comparar contra el mes anterior mide lo que importa:
 si el score cambió de golpe. Solo reporte.
+
+**8. Variables rotas del mes puntuado, imputadas.** Los chequeos ya anulaban las variables rotas (ceros o nulos
+masivos) de cada mes. Para entrenar eso está bien, pero el mes que se puntúa perdía esa información. Ahora, solo para
+puntuar, cada variable rota toma el valor del mismo cliente en el mes anterior (ya rankeado en ese mes; sus lags,
+deltas e historia salen de ese valor, con delta1 = 0). Cuando ese mes entra al reentreno se usa la versión con las
+rotas vacías. *Resultado:* en B, misma semilla y mismo modelo, no pierde en ningún mes; empata cuando se rompen
+variables poco importantes y en el mes con 32 rotas (entre ellas 4 de las 40 más importantes) gana +14 M por semilla
+(+5,7 %, t = 5,3, 10 de 10) y el AUC pasa de 0,931 a 0,947. En C, el mismo mes, +25 M. Dejarlas en cero en vez de
+anularlas pierde (−15 M en ese mes), así que anular sigue siendo lo correcto para entrenar.
+`src/churn/datos.py` (`_escribir_prediccion`), probado en `tests/test_imputacion.py`.
 
 ## Descartadas
 
@@ -143,8 +156,16 @@ si el score cambió de golpe. Solo reporte.
 - *Revisión del 3,2 % con el modelo actual*: queda unos 5 M por mes debajo del óptimo de cada mes (que es optimista,
   porque mira la clase del mismo mes) y le gana unos 3 M al corte por curva. Se mantiene.
 
-**No probadas:** optimización bayesiana de hiperparámetros (no entra en los 15 minutos y los hiperparámetros del
-baseline ya rinden; las ideas se midieron con ellos, sin retunear). Solo se probaron a mano dos variantes de B (fila 26).
+**Hiperparámetros (optimización bayesiana).** Optuna (TPE) sobre `num_leaves`, `learning_rate`, `min_data_in_leaf`,
+`feature_fraction`, `bagging_fraction` e iteraciones, replicando cada estrategia como corre en el pipeline, con un
+límite de tiempo (1,5 veces el baseline en B, 2 en C) y verificación final de las 3 mejores con 5 semillas nuevas.
+Código y guía para correrlo en VMs spot en [`experimentos/optuna/`](experimentos/optuna/).
+- *B* (281 pruebas): la mejor le gana al baseline por +0,6 M por mes (+0,2 %, t = 0,6), gana 3 de 5. Los
+  hiperparámetros del baseline ya están en el óptimo para B. Una candidata empata y entrena 1,8 veces más rápido: queda
+  de plan B si faltara tiempo.
+- *C*: en la búsqueda, +2,2 % (t = 5,4, 5 de 5). Validada en otra tanda de meses, con la misma C congelada del
+  pipeline y 5 semillas: +0,2 % (t = 0,5, 3 de 6). Sin la imputación de rotas pierde 22 M en el mes roto (es más
+  sensible a variables faltantes). No se adopta: lo que ganaba era propio de los meses de la búsqueda.
 
 ## Aprendizajes
 

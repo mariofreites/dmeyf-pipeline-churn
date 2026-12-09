@@ -56,8 +56,10 @@ con todas las filas y cada semilla usa un `subset` (el binning se calcula sobre 
 2 meses con clase. **Corte:** se envía a la misma proporción de clientes que el baseline en 201910 (4322 envíos, 3,2 %).
 
 **Chequeos:** detectan y avisan. Una variable faltante o rota (99 % de ceros o nulos, o un salto de más de 30 puntos
-contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. La severidad
-depende de la importancia de la variable en el baseline. Todos los umbrales están en `config.yaml`.
+contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. Para **puntuar**
+ese mes, cada variable rota toma el valor del mismo cliente en el mes anterior (`data/variables/<tipo>_pred/`); para
+**entrenar**, cuando el mes entra al reentreno, sigue vacía. La severidad depende de la importancia de la variable en
+el baseline. Todos los umbrales están en `config.yaml`.
 
 **Estabilidad del score** (tablero): PSI de las probabilidades de A y C contra las de 201911–201912; el de B, contra
 su propio mes anterior, porque B cambia de modelo cada mes y contra 2019 daba falsas alarmas.
