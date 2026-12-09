@@ -75,6 +75,8 @@ def _meta_b(pipe):
 
 
 def test_b_agrega_semillas_si_sobra_tiempo_y_lo_registra(pipe):
+    cfg = pipe.raiz / "config.yaml"
+    cfg.write_text(cfg.read_text().replace("objetivo_minutos: 0.01", "objetivo_minutos: 14"))
     pipe.copiar("202001.csv", pipe.mes(202001))
     pipe.churn("run")
     s = pipe.sql("SELECT * FROM semillas WHERE mes = 202001")
@@ -88,8 +90,7 @@ def test_b_agrega_semillas_si_sobra_tiempo_y_lo_registra(pipe):
 
 
 def test_b_se_queda_en_el_minimo_si_no_hay_tiempo(pipe):
-    cfg = pipe.raiz / "config.yaml"
-    cfg.write_text(cfg.read_text().replace("objetivo_minutos: 14", "objetivo_minutos: 0.01"))
+    assert "objetivo_minutos: 0.01" in (pipe.raiz / "config.yaml").read_text()   # lo pone conftest
     pipe.copiar("202001.csv", pipe.mes(202001))
     pipe.churn("run")
     s = pipe.sql("SELECT semillas, motivo FROM semillas WHERE mes = 202001")

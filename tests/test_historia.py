@@ -116,10 +116,12 @@ def test_config_historia():
     assert hist[0] == "ctrx_quarter"
 
 
-def test_b_con_10_semillas():
+def test_b_con_10_a_20_semillas():
     s = CFG["estrategias"]
-    assert len(s["B"]["semillas"]) == 10 and len(set(s["B"]["semillas"])) == 10
-    assert s["B"]["semillas"] == s["A"]["semillas"] == s["C"]["semillas"]
+    assert len(s["B"]["semillas"]) == 20 and len(set(s["B"]["semillas"])) == 20
+    assert s["B"]["semillas_min"] == 10
+    assert len(s["A"]["semillas"]) == len(s["C"]["semillas"]) == 10
+    assert s["B"]["semillas"][:10] == s["A"]["semillas"] == s["C"]["semillas"]
     assert s["B"]["ventana_meses"] == 6 and s["B"]["fraccion_continua"] == 0.10
     assert CFG["modelo"]["positivos"] == ["BAJA+1", "BAJA+2"]
 

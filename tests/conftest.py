@@ -82,6 +82,10 @@ def pipe(tmp_path):
     raiz = tmp_path / "pipeline"
     raiz.mkdir()
     shutil.copy(BASE / "config.yaml", raiz / "config.yaml")
+    # B con semillas adaptables llenaría cada mes hasta objetivo_minutos: en las pruebas se queda en el mínimo
+    # (solo test_semillas_respaldo prueba que agrega semillas, y vuelve a poner el objetivo)
+    cfg = raiz / "config.yaml"
+    cfg.write_text(cfg.read_text().replace("objetivo_minutos: 14", "objetivo_minutos: 0.01"))
     shutil.copytree(BASE / "modelos", raiz / "modelos")
     shutil.copytree(BASE / "data", raiz / "data", ignore=shutil.ignore_patterns("meses_prueba", ".lock", "*.tmp"))
     for carpeta in ("input", "output", "reporte"):
