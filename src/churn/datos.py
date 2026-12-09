@@ -282,10 +282,43 @@ def calcular_variables(con, meses_salida, destino=None):
             tabla = _variables_mes(m, columnas, ranking, anuladas, disponibles, cache, historia, cache_hist)
             pq.write_table(tabla, tmp, compression="zstd")
             tmp.replace(carpeta / f"{m}.parquet")
+            _escribir_prediccion(m, tipo, columnas, ranking, anuladas, disponibles, historia, destino)
             for k in [k for k in cache if k < sumar(m, -1)]:
                 del cache[k]
             for k in [k for k in cache_hist if k < sumar(m, -4)]:
                 del cache_hist[k]
+
+
+def carpeta_prediccion(tipo, destino=None):
+    """Variables para PREDECIR un mes con variables rotas (imputadas). Solo existe el archivo de los meses con rotas."""
+    return (destino or P.variables) / f"{tipo}_pred"
+
+
+def _escribir_prediccion(m, tipo, columnas, ranking, anuladas, disponibles, historia, destino=None):
+    """Si el mes tiene variables rotas (anuladas por los chequeos), escribe una versión para predecir donde cada rota
+    toma el valor del mismo cliente en el mes anterior (ya rankeado en ese mes; vacío si no estuvo o si también estaba
+    rota). Lags, deltas e historia del mes salen de ese valor (delta1 = 0).
+
+    Solo se usa para puntuar el mes: cuando el mes entra al reentreno (2 meses después) se entrena con la versión
+    normal, con las rotas en vacío. Medido en el walk forward: no pierde en ningún mes y gana mucho cuando se rompen
+    variables importantes (EXPERIMENTOS.md, meses rotos).
+    """
+    salida = carpeta_prediccion(tipo, destino) / f"{m}.parquet"
+    rotas = anuladas.get(m, set()) & set(columnas)
+    if not rotas or sumar(m, -1) not in disponibles:
+        salida.unlink(missing_ok=True)
+        return
+    ids, X = _leer_mes(m, columnas, ranking, anuladas)
+    pids, PX = _leer_mes(sumar(m, -1), columnas, ranking, anuladas)
+    ok, pos = _alinear(ids, (pids, PX))
+    X = dict(X)
+    for c in rotas:
+        X[c] = np.where(ok, PX[c][pos], np.nan)
+    tabla = _variables_mes(m, columnas, ranking, anuladas, disponibles, {m: (ids, X)}, historia, {})
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    tmp = salida.with_suffix(".parquet.tmp")
+    pq.write_table(tabla, tmp, compression="zstd")
+    tmp.replace(salida)
 
 
 def calcular_variables_sql(con, meses_salida, destino=None):
@@ -305,9 +338,15 @@ def calcular_variables_sql(con, meses_salida, destino=None):
                         f"TO '{(carpeta / f'{m}.parquet').as_posix()}' (FORMAT parquet, COMPRESSION zstd)")
 
 
-def cargar_variables(tipo, meses, features=None):
-    """Devuelve (ids DataFrame, X float32, nombres de variables) para los meses pedidos."""
-    tablas = [pq.read_table(P.variables / tipo / f"{m}.parquet") for m in meses]
+def cargar_variables(tipo, meses, features=None, prediccion=False):
+    """Devuelve (ids DataFrame, X float32, nombres de variables) para los meses pedidos.
+
+    prediccion=True usa, para los meses con variables rotas, la versión imputada con el mes anterior (ver
+    _escribir_prediccion). Para entrenar siempre se usa la versión normal."""
+    def archivo(m):
+        imp = carpeta_prediccion(tipo) / f"{m}.parquet"
+        return imp if prediccion and imp.exists() else P.variables / tipo / f"{m}.parquet"
+    tablas = [pq.read_table(archivo(m)) for m in meses]
     import pyarrow as pa
     tabla = pa.concat_tables(tablas, promote_options="default") if len(tablas) > 1 else tablas[0]
     if features is None:
@@ -326,7 +365,7 @@ def borrar_desde(mes):
     for m in meses_historia():
         if m >= mes:
             archivo_historia(m).unlink()
-    for tipo in TIPOS:
+    for tipo in [*TIPOS, *(f"{t}_pred" for t in TIPOS)]:
         for p in (P.variables / tipo).glob("*.parquet"):
             if int(p.stem) >= mes:
                 p.unlink()

@@ -15,11 +15,13 @@ import numpy as np
 import pandas as pd
 
 from .config import CFG, P, MUESTRA, filtro_muestra, rango, sumar
-from . import datos, chequeos, controles, ganancia, reporte
+from . import datos, chequeos, controles, ganancia, reporte, respaldo
 from .db import conectar, alerta, set_meta, get_meta
 from .estrategias import todas
 
 PATRON = re.compile(r"^(\d{6})\.csv$")
+RELOJ = {}   # inicio del mes en curso (cuando se copió el archivo): lo usan las semillas adaptables de B
+PASOS_DESPUES_DEL_REENTRENO = ("6 scoring", "7 decision y salida", "8 reporte")
 
 
 def log(*partes):
@@ -186,8 +188,30 @@ def etiquetados_con_variables(con, hasta=None):
             if (P.variables / "rank" / f"{m}.parquet").exists() and (hasta is None or m <= hasta)]
 
 
+def reserva_despues_del_reentreno(con, mes, modelos_fijos):
+    """Segundos que se estima que llevan los pasos posteriores al reentreno (puntuar, salida y reporte), en función de
+    cuántos modelos de B haya que puntuar. Sale del último mes procesado: lo que no es puntuar se toma tal cual y
+    puntuar se escala por modelo. Sin historia (primer mes después del bootstrap) usa `reserva_inicial_minutos`."""
+    previo = con.execute("SELECT max(mes) FROM registro WHERE estado = 'ok' AND mes < ?", [mes]).fetchone()[0]
+    t = {} if previo is None else dict(con.execute(
+        "SELECT paso, sum(segundos) FROM tiempos WHERE mes = ? GROUP BY paso", [previo]).fetchall())
+    n_prev = con.execute("SELECT sum(semillas) FROM semillas WHERE mes = ?", [previo]).fetchone()[0] if previo else None
+    if previo is None or not all(p in t for p in PASOS_DESPUES_DEL_REENTRENO) or not n_prev:
+        inicial = CFG["estrategias"]["B"].get("reserva_inicial_minutos", 4) * 60
+        return lambda n: inicial
+    por_modelo = t["6 scoring"] / (modelos_fijos + n_prev)
+    resto = sum(t[p] for p in PASOS_DESPUES_DEL_REENTRENO) - t["6 scoring"]
+    return lambda n: resto + por_modelo * (modelos_fijos + n)
+
+
 def paso_reentreno(con, mes):
     etiquetados = etiquetados_con_variables(con)
+    estrategias = todas()
+    adaptables = [e for e in estrategias.values() if e.reentrena and e.semillas_min]
+    # modelos que se puntúan sí o sí: todas las estrategias que no son adaptables
+    fijos = sum(len(e.meta_actual()["semillas"]) if e.meta_actual() else len(e.semillas)
+                for e in estrategias.values() if e not in adaptables)
+    reserva = reserva_despues_del_reentreno(con, mes, fijos)
     for nombre, e in todas().items():
         if not e.reentrena:
             continue
@@ -197,9 +221,43 @@ def paso_reentreno(con, mes):
         actual = e.meta_actual()
         if actual and actual["meses"] == meses:
             log(f"   {nombre}: no hay meses etiquetados nuevos, sigue el modelo {meses[0]}-{meses[-1]}")
+            if e.semillas_min:
+                con.execute("DELETE FROM semillas WHERE mes = ? AND estrategia = ?", [mes, nombre])
+                con.execute("INSERT INTO semillas VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, NULL, 'sin reentreno: sigue el modelo anterior')",
+                            [mes, nombre, len(actual["semillas"]), e.semillas_min, len(e.semillas)])
             continue
         log(f"   {nombre}: reentrenando con {meses[0]}-{meses[-1]}")
-        e.entrenar(con, meses)
+        if not e.semillas_min:
+            e.entrenar(con, meses)
+            continue
+        # Semillas adaptables: después de las `semillas_min` primeras, se agrega la siguiente de la lista solo si
+        # (tiempo desde que se copió el archivo + lo que tarda una semilla + reserva para puntuar, salida y reporte)
+        # entra en `objetivo_minutos`. La reserva se recalcula para la cantidad de semillas que quedaría.
+        objetivo = e.cfg.get("objetivo_minutos", CFG["limite_minutos"] - 1) * 60
+        inicio = RELOJ.get("inicio")
+        estado = {"motivo": "sin reloj: semillas mínimas"}
+
+        def seguir(n, seg_semilla):
+            transcurrido = (datetime.now() - inicio).total_seconds()
+            if n >= len(e.semillas):
+                estado["motivo"] = "todas las semillas de la lista"
+                return False
+            ok = transcurrido + seg_semilla + reserva(n + 1) <= objetivo
+            estado["motivo"] = ("" if ok else
+                                f"la semilla {n + 1} terminaría el mes en ~{(transcurrido + seg_semilla + reserva(n + 1)) / 60:.1f} min "
+                                f"(objetivo {objetivo / 60:.0f})")
+            return ok
+        e.entrenar(con, meses, seguir=seguir if inicio else None)
+        meta = e.meta_actual()
+        n = len(meta["semillas"])
+        if inicio and n == len(e.semillas):
+            estado["motivo"] = "todas las semillas de la lista"
+        al_terminar = (datetime.now() - inicio).total_seconds() / 60 if inicio else None
+        con.execute("DELETE FROM semillas WHERE mes = ? AND estrategia = ?", [mes, nombre])
+        con.execute("INSERT INTO semillas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [mes, nombre, n, e.semillas_min, len(e.semillas), meta["segundos"] / 60, meta["segundos"] / n,
+                     al_terminar, reserva(n) / 60, estado["motivo"]])
+        log(f"   {nombre}: {n} semillas en {meta['segundos'] / 60:.1f} min ({estado['motivo']})")
 
 
 def paso_scoring(con, mes):
@@ -296,11 +354,12 @@ def alerta_limite(con, mes, segundos, limite):
 def procesar_mes(con, ruta):
     mes = int(PATRON.match(Path(ruta).name).group(1))
     inicio_archivo = datetime.fromtimestamp(Path(ruta).stat().st_mtime)
+    RELOJ["inicio"] = inicio_archivo
     t_total = time.perf_counter()
     log(f"=== {mes} ===")
     # Si es un reintento de un mes que falló a la mitad, se borra lo que dejó el intento anterior: si no, los chequeos
     # quedan duplicados (y el reporte no se puede armar) y la alerta del fallo marca el mes como "Revisar".
-    for tabla in ("tiempos", "chequeos", "anuladas", "alertas", "predicciones", "decisiones"):
+    for tabla in ("tiempos", "chequeos", "anuladas", "alertas", "predicciones", "decisiones", "semillas"):
         con.execute(f"DELETE FROM {tabla} WHERE mes = ?", [mes])
     con.execute("DELETE FROM clase WHERE mes >= ?", [sumar(mes, -2)])  # se recalcula en el paso 3 con el archivo nuevo
     con.execute("INSERT INTO registro VALUES (?, ?, NULL, now(), NULL, 'en curso', NULL)", [mes, Path(ruta).name])
@@ -333,6 +392,8 @@ def procesar_mes(con, ruta):
         if not alertado and alerta_limite(con, mes, segundos, limite):
             reporte.generar(con)
         con.execute("CHECKPOINT")
+        respaldo.respaldar_mes(mes, log=lambda m: log(m),
+                               alertar=lambda m: alerta(con, mes, "respaldo", "baja", m))
         espera = (datetime.now() - inicio_archivo).total_seconds()
         log(f"=== {mes} listo en {segundos / 60:.1f} min ({espera / 60:.1f} min desde que se copió el archivo) ===")
     except Exception as e:
@@ -340,6 +401,8 @@ def procesar_mes(con, ruta):
         alerta(con, mes, "operacion", "alta", f"la corrida falló: {e}")
         reporte.generar(con)
         raise
+    finally:
+        RELOJ.clear()
 
 
 def pendientes(con, estable_segundos=0):

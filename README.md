@@ -17,6 +17,7 @@ input/202007.csv
   6 scoring     cada estrategia predice el mes
   7 decisión    elige la campeona y escribe output/churn_202007.csv
   8 reporte     reporte/index.html
+  (respaldo)    copia la salida, el reporte y la base al bucket; si falla, solo avisa
 ```
 
 Cada paso se mide y queda en la tabla `tiempos`; el total del mes (`registro.segundos`) va de punta a punta, con el
@@ -27,7 +28,8 @@ alerta y se regenera el HTML.
 Todo lo calculado queda en `data/pipeline.duckdb` (registro, chequeos, alertas, clase, predicciones, métricas,
 decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
 
-**Estrategias** (todas con los hiperparámetros del baseline de la cátedra, sin Optuna en el MVP):
+**Estrategias** (todas con los hiperparámetros del baseline de la cátedra; una optimización bayesiana de B y C no les
+ganó, ver [EXPERIMENTOS.md](EXPERIMENTOS.md)):
 
 | | Variables | ¿Reentrena? | Para qué |
 |---|---|---|---|
@@ -35,7 +37,15 @@ decisiones, tiempos y modelos). El reporte se arma solo desde esa base.
 | C | lags y deltas con montos rankeados por mes + historia | No, 201903–201909 | cuánto aporta el ranking contra la inflación |
 | B | lags y deltas con montos rankeados por mes + historia | Sí, últimos 6 meses con clase, todas las bajas y 10 % de CONTINUA | cuánto aporta reentrenar |
 
-Las tres usan las mismas variables (A sin rankear los montos) y promedian 10 semillas. **Historia:** para las 40
+Las tres usan las mismas variables (A sin rankear los montos). A y C promedian 10 semillas. **B usa semillas
+adaptables:** cada mes entrena siempre las 10 primeras de su lista y agrega las siguientes (hasta 20, siempre en el mismo
+orden) mientras el mes completo vaya a terminar dentro de 14 minutos desde que se copió el archivo. Antes de cada semilla
+extra calcula: tiempo transcurrido + lo que tarda una semilla + reserva para puntuar, escribir la salida y el reporte.
+La reserva se mide sola con el mes anterior (puntuar se escala por cantidad de modelos); el primer mes usa 4 minutos.
+Así un mes normal aprovecha el tiempo que sobra y un mes lento se queda en 10, sin pasarse del límite. El reporte
+(pestaña Operación) muestra cuántas semillas usó cada mes, cuánto tardó y por qué cortó (tabla `semillas`). En el
+bootstrap, sin reloj, B entrena las 10 mínimas. Todo en `config.yaml` (`semillas_min`, `objetivo_minutos`,
+`reserva_inicial_minutos`). **Historia:** para las 40
 variables más importantes (`variables.historia` en `config.yaml`) se agregan máximo y rango de los últimos 6 meses
 (`_max6`, `_rango6`), tendencia de los últimos 4 (`_pend4`) y cambio relativo contra el mes anterior (`_relc1`); ver
 [EXPERIMENTOS.md](EXPERIMENTOS.md). Si falta un mes en el histórico, los lags y la historia que caen en ese mes quedan
@@ -56,8 +66,10 @@ con todas las filas y cada semilla usa un `subset` (el binning se calcula sobre 
 2 meses con clase. **Corte:** se envía a la misma proporción de clientes que el baseline en 201910 (4322 envíos, 3,2 %).
 
 **Chequeos:** detectan y avisan. Una variable faltante o rota (99 % de ceros o nulos, o un salto de más de 30 puntos
-contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. La severidad
-depende de la importancia de la variable en el baseline. Todos los umbrales están en `config.yaml`.
+contra 2019) se anula ese mes, para que LightGBM use su camino de faltantes en vez de un cero falso. Para **puntuar**
+ese mes, cada variable rota toma el valor del mismo cliente en el mes anterior (`data/variables/<tipo>_pred/`); para
+**entrenar**, cuando el mes entra al reentreno, sigue vacía. La severidad depende de la importancia de la variable en
+el baseline. Todos los umbrales están en `config.yaml`.
 
 **Estabilidad del score** (tablero): PSI de las probabilidades de A y C contra las de 201911–201912; el de B, contra
 su propio mes anterior, porque B cambia de modelo cada mes y contra 2019 daba falsas alarmas.
@@ -143,6 +155,7 @@ Guía para que cualquiera del grupo opere. La VM oficial es `desktop-jr`, que ya
 ```bash
 cd ~/dmeyf-pipeline-churn
 git checkout main && git pull && uv sync
+mountpoint ~/buckets/b1 || (mkdir -p ~/buckets/b1 && gcsfuse --implicit-dirs <nombre-del-bucket> ~/buckets/b1)   # respaldo
 df -h ~                                        # que queden más de 10 GB libres
 ls output/                                     # churn_202001.csv ... churn_202006.csv
 CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006   # copia para volver atrás
@@ -163,12 +176,11 @@ CHURN_SNAPSHOTS=~/snapshots uv run churn snapshot guardar --nombre post_202006  
 4. Mirar `output/churn_202007.csv` y el tablero de arriba del reporte: estado del mes (semáforo), qué pasó y estrategia entregada.
 5. Recién entonces copiar el mes siguiente.
 
-**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes, 4/12, antes del semillerío): 202001 5,4 min ·
-202002 4,7 · 202003 6,8 · 202004 5,0 · 202005 5,2 · 202006 5,2. Límite: 15 min. Con el semillerío (7/12, medido en
-4 CPU con todos los clientes): variables 10 s, reentreno de B con 5 semillas 3,4 min, predicción de los 25 modelos
-unos 3,5 min; se esperan unos 7 a 9 minutos por mes. Desde el 8/12 B usa 10 semillas y las tres estrategias suman las
-variables de historia (cada modelo tarda ~24 % más): el margen contra los 15 minutos se achica; los tiempos nuevos se
-miden en la reconstrucción de desktop-jr.
+**Tiempos de referencia** (desktop-jr, 8 vCPU, todos los clientes): con B en 10 semillas fijas cada mes tardaba
+10,1 a 10,3 min. Con semillas adaptables, B suma semillas hasta que el mes vaya a terminar en unos 14 minutos desde la
+copia del archivo, así que **lo esperable es ~13-14 min por mes**: no es una señal de problema. Límite: 15 min. Si un
+mes viene lento, B se queda en 10 semillas. Cuántas usó y por qué cortó: reporte, pestaña Operación. Después de cada
+mes el log dice `respaldo en ...` (o un AVISO si el bucket no está montado: el mes igual queda bien).
 
 **Si algo sale mal**
 
@@ -208,6 +220,33 @@ uv run churn snapshot restaurar post_bootstrap # en una VM sin pipeline (--forza
 - **Solo una VM corre el pipeline con estado a la vez.** El bucket guarda copias, no la base viva: DuckDB admite un
   solo escritor y el bucket montado no soporta bien escrituras parciales. Si otra VM sigue la operación, la que
   terminó guarda un snapshot y la otra lo restaura con `--forzar`.
+
+## Respaldo en el bucket
+
+Después de cada mes, el pipeline copia a `~/buckets/b1/pipeline/respaldo/` (`respaldo.carpeta` en `config.yaml`):
+`output/churn_<mes>.csv`, `reporte/index.html` y `data/pipeline.duckdb`, más `ULTIMO.txt` con el último mes respaldado.
+Cada `churn snapshot guardar` también copia el snapshot a `respaldo/snapshots/`. Si el bucket no está montado en
+`~/buckets/b1` o la copia falla, el mes **no** falla: queda un aviso en el log y una alerta baja en el reporte.
+
+Montar el bucket en una VM que no lo tiene (por ejemplo `desktop-jr`), una vez por arranque:
+```bash
+mkdir -p ~/buckets/b1 && gcsfuse --implicit-dirs <nombre-del-bucket> ~/buckets/b1
+```
+
+**Restaurar en otra VM** (si se pierde la que estaba corriendo):
+1. Crear la VM, montar el bucket, clonar el repo y `uv sync` (ver Instalación).
+2. Traer el último snapshot del respaldo:
+   ```bash
+   CHURN_SNAPSHOTS=~/buckets/b1/pipeline/respaldo/snapshots uv run churn snapshot listar
+   CHURN_SNAPSHOTS=~/buckets/b1/pipeline/respaldo/snapshots uv run churn snapshot restaurar <nombre>
+   ```
+3. Traer las salidas ya entregadas y regenerar el reporte:
+   `cp ~/buckets/b1/pipeline/respaldo/output/*.csv output/ && uv run churn report`
+4. Si hay meses procesados después del snapshot (mirar `ULTIMO.txt`), volver a copiarlos de a uno en `input/`: el
+   pipeline los procesa de nuevo y da la misma salida.
+
+Solo para ver lo entregado no hace falta restaurar: `respaldo/output/` y `respaldo/reporte/index.html` ya están en el
+bucket.
 
 ## Laboratorio
 
@@ -304,6 +343,7 @@ src/churn/estrategias.py  entrenar y predecir (agregar una estrategia = sumarla 
 src/churn/ganancia.py  ganancia, corte y métricas
 src/churn/lab.py       laboratorio walk-forward con 2019 (`churn lab`)
 src/churn/reporte.py   reporte HTML: tablero con desplegable de mes arriba, detalle en pestañas abajo
+src/churn/respaldo.py  copia al bucket después de cada mes y de cada snapshot (si falla, solo avisa)
 tests/                 pruebas con archivos raros en input/ y reglas del laboratorio (test_lab.py, sin datos)
-experimentos/          experimentos del laboratorio (uno o varios por archivo YAML)
+experimentos/          experimentos del laboratorio (uno o varios por archivo YAML) y optimización bayesiana (optuna/)
 ```

@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS decisiones (mes INTEGER, campeona VARCHAR, motivo VAR
 CREATE TABLE IF NOT EXISTS tiempos (mes INTEGER, paso VARCHAR, segundos DOUBLE);
 CREATE TABLE IF NOT EXISTS modelos (estrategia VARCHAR, version VARCHAR, meses VARCHAR, filas INTEGER,
     segundos DOUBLE, creado TIMESTAMP);
+CREATE TABLE IF NOT EXISTS semillas (mes INTEGER, estrategia VARCHAR, semillas INTEGER, minimo INTEGER, maximo INTEGER,
+    minutos_entreno DOUBLE, segundos_por_semilla DOUBLE, minutos_al_terminar DOUBLE, reserva_minutos DOUBLE, motivo VARCHAR);
 CREATE TABLE IF NOT EXISTS importancia (variable VARCHAR, ganancia DOUBLE, rank INTEGER);
 CREATE TABLE IF NOT EXISTS meta (clave VARCHAR PRIMARY KEY, valor VARCHAR);
 """
