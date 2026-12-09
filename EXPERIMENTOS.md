@@ -160,3 +160,42 @@ baseline ya rinden; las ideas se midieron con ellos, sin retunear). Solo se prob
   todo en un mes con variables rotas. Por eso el pipeline tiene controles de entrada y alerta de cambio de score.
 - **El tiempo también decide.** Varias ideas que empataban (modelo fino, zLightGBM, comité) costaban 1,4 a 3,5 veces
   más y comían el margen contra los 15 minutos.
+
+## Propuesta de reordenamiento cerca del corte en A
+
+A conserva su modelo fijo y su ranking como punto de partida. Se propone entrenar una A auxiliar con las mismas
+variables, semillas e hiperparámetros y con `BAJA+3` como positiva en peso 0,5. Ambas A entrenan con marzo a
+septiembre de 2019. La auxiliar queda disponible desde diciembre de 2019, cuando ya se puede etiquetar septiembre
+a tres meses. Se mantiene A original para predicciones anteriores y para snapshots sin un modelo auxiliar.
+
+Para cada mes, se toma el cupo de envíos del pipeline y una banda a cada lado del corte de ancho igual al 10 % del
+cupo. Se promedian 50/50 las posiciones percentiles de ambos modelos y se reordenan exclusivamente los clientes
+de la banda. Se mantiene el cupo y el orden fuera de la banda. B y C conservan su comportamiento.
+
+### Resultados del ensayo retrospectivo
+
+Simulación de 2020 con las variables históricas y diez semillas de A del
+[commit evaluado](https://github.com/mariofreites/dmeyf-pipeline-churn/commit/64d1ac10533471f31d2f96b041ec1ead4a7fbac8).
+La ganancia se mide sobre `BAJA+2` al mismo cupo. Las fotos posteriores al mes predicho se usaron para medir la
+ganancia. Julio a septiembre del dataset sirven como ensayo y los archivos de clase serán distintos.
+
+| Período de predicción | A original | A reordenada | Diferencia |
+|---|---:|---:|---:|
+| Enero–abril de 2020, observable al cierre de junio | 624,77 M | 625,87 M | +1,10 M |
+| Julio–septiembre de 2020 | 322,05 M | 325,35 M | +3,30 M |
+| Enero–septiembre de 2020 | 1.406,24 M | 1.419,44 M | +13,20 M |
+
+A reordenada ganó en cinco de nueve meses. El AUC medio sobre `BAJA+2` se mantuvo en 0,92347. El resultado es
+preliminar. La mejora observable al cierre de junio equivale a un cliente `BAJA+2` adicional en el cupo.
+
+### Implementación y validación pendientes
+
+- Entrenar y guardar la A auxiliar en el bootstrap. Usar el orden combinado solo para `rank` y `enviar` de A.
+  Conservar la probabilidad original de A y ajustar el control de coherencia de envíos para que, en ese caso,
+  verifique el ranking final. Si el reporte muestra una métrica del ranking combinado, identificarla como tal.
+- Si se usa 2019 para la comparación de la variante, respetar tres meses de rezago en los dos modelos de cada
+  par. La prueba de 2020 es retrospectiva y sirve para evaluar la configuración fijada.
+- Medir el pipeline completo con la A auxiliar, desde la entrada mensual hasta el CSV y el reporte. Se propone
+  adoptar el cambio si la mejora se sostiene y el tiempo completo sigue dentro de 15 minutos.
+
+[Script usado para comparar los rankings](https://github.com/sgonzalezr96/dmeyf-pipeline-churn/blob/6a19d7e4bd5e607730e6808d41bf4540c8d23eb2/experimentos/reordenar_a.py).
