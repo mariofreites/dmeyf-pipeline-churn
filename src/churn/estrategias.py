@@ -141,7 +141,7 @@ class Estrategia:
     def predecir(self, mes):
         version = self.version_actual()
         meta = self.meta_actual()
-        ids, X, _ = cargar_variables(self.tipo, [mes], features=meta["features"])
+        ids, X, _ = cargar_variables(self.tipo, [mes], features=meta["features"], prediccion=True)
         prob = np.zeros(len(ids))
         for s in meta["semillas"]:
             prob += lgb.Booster(model_file=str(version / f"modelo_s{s}.txt")).predict(X, num_threads=NUM_THREADS)

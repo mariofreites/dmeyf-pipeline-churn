@@ -124,10 +124,12 @@ def chequear_mes(con, mes):
     rotas = [f for f in filas if f[7] in ("rota", "faltante")]
     rotas_imp = [f[1] for f in rotas if severidad(f[1]) == "alta"]
     if rotas_imp:
-        alerta(con, mes, "chequeos", "alta", f"{len(rotas_imp)} variables importantes rotas o faltantes, anuladas este mes: {', '.join(rotas_imp)}")
+        alerta(con, mes, "chequeos", "alta", f"{len(rotas_imp)} variables importantes rotas o faltantes (al puntuar este mes se imputan con el mes anterior del "
+                                               f"cliente; para entrenar quedan vacías): {', '.join(rotas_imp)}")
     if len(rotas) > len(rotas_imp):
         otras = [f[1] for f in rotas if severidad(f[1]) != "alta"]
-        alerta(con, mes, "chequeos", "baja", f"{len(otras)} variables menos importantes rotas o faltantes, anuladas: {', '.join(otras[:12])}{'…' if len(otras) > 12 else ''}")
+        alerta(con, mes, "chequeos", "baja", f"{len(otras)} variables menos importantes rotas o faltantes (imputadas con el mes anterior al puntuar, vacías para entrenar): "
+                                                f"{', '.join(otras[:12])}{'…' if len(otras) > 12 else ''}")
     drift_imp = [f"{f[1]} ({f[6]:.2f})" for f in filas if f[7] == "drift" and severidad(f[1]) == "alta"]
     if drift_imp:
         alerta(con, mes, "chequeos", "media", f"drift fuerte en variables importantes: {', '.join(drift_imp)}")
