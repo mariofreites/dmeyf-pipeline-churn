@@ -1,7 +1,7 @@
 # Experimentos
 
-Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **27 ideas**; adoptamos 7
-(4 mejoran la ganancia; las otras 3 son de velocidad, robustez o reporte). Casi todo lo demás quedó dentro del ruido
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **41 ideas**; adoptamos 9
+(5 mejoran la ganancia; las otras 4 son de velocidad, robustez, reporte u operación). Casi todo lo demás quedó dentro del ruido
 o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
 ## Resumen
@@ -42,6 +42,16 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 29 | Optimización bayesiana de hiperparámetros de B (Optuna, 281 pruebas) | Mejor candidata +0,2 % (t = 0,6) en la verificación | 3 de 5 | Descartada; B sigue con los del baseline |
 | 30 | Optimización bayesiana de hiperparámetros de C (Optuna) | +2,2 % (t = 5,4) en la búsqueda; en la segunda tanda de meses +0,2 % (t = 0,5) y −22 M en el mes roto sin imputar | 3 de 6 | Descartada; C sigue con los del baseline |
 | 31 | Semillas adaptables en B (10 a 20 según el tiempo del mes) | Sin número: es operación (usa el margen contra los 15 minutos sin pasarse) | — | **Adoptada** |
+| 32 | Indicadores de faltantes | Contra el manejo original de faltantes: crudo −0,88 M/mes; rankeado +0,22 M/mes | 1 de 5 en ambos | Descartada |
+| 33 | Imputación Ridge de cinco variables | Contra el manejo original de faltantes: crudo −0,88 M/mes; rankeado +0,88 M/mes | 3 de 5 crudo; 2 de 5 rankeado | Descartada |
+| 34 | `BAJA+3` positiva con peso 1 | +4,4 M contra B original (`t−2`) | 2 de 4 | Descartada |
+| 35 | Optuna con pesos por clase | No superó a las tres bajas con peso igual; sin comparación directa contra B original | — | Descartada |
+| 36 | Pesos fijos 0,25, 0,5 y 1 para `BAJA+3` | El mejor, 0,5: +7,7 M contra B original (`t−2`) | 2 de 4 con peso 0,5 | Descartada |
+| 37 | Incorporar `BAJA+3` al target de A, B o C sin reordenar | Peso 0,5 frente a cada estrategia original: A −8,8 M, B −3,3 M y C −14,3 M | A 1 de 4; B 2 de 4; C 1 de 4 | Descartada |
+| 38 | Reordenar B cerca del corte con el ranking de `BAJA+3` | Contra B original: −9,9 M con 50/50 y −5,5 M con 75/25 | 0 de 4 y 1 de 4 | Descartada |
+| 39 | B con solo `BAJA+2` positiva (`t−2`) | Contra B original: −130,9 M; AUC 0,94226 → 0,93543 | 0 de 4 | Descartada |
+| 40 | Reordenar A cerca del corte, 50/50 | Contra A original: +1,1 M (+0,2 %); AUC prácticamente igual | 2 de 4 | Descartada |
+| 41 | Reordenar C cerca del corte, 50/50 o 75/25 | Contra C original: −1,1 M con 50/50 y −2,2 M con 75/25 | 0 de 4 en ambos | Descartada |
 
 ## Cómo medimos
 
@@ -166,6 +176,24 @@ así que es una mejora de estabilidad, no de ganancia esperada. El reporte muest
   porque el modelo sobreestima las bajas cuando el mes cambia.
 - *Revisión del 3,2 % con el modelo actual*: queda unos 5 M por mes debajo del óptimo de cada mes (que es optimista,
   porque mira la clase del mismo mes) y le gana unos 3 M al corte por curva. Se mantiene.
+
+**Faltantes**
+- *Indicadores de ausencia e imputación Ridge (32–33).* La mejor variante fue Ridge con variables rankeadas
+  (+0,88 M/mes), pero ganó solo dos de cinco meses y la diferencia quedó dentro del ruido entre semillas. Se mantiene
+  el tratamiento original de LightGBM.
+
+**Targets**
+- *BAJA+3 y pesos por clase (34–36).* Los pilotos mejoraron frente al control de laboratorio con `t−3`, y Optuna no
+  superó a las tres bajas con peso igual. Contra B original con `t−2`, los pesos fijos ganaron solo dos de cuatro
+  meses. No alcanzaron para cambiar el target.
+- *BAJA+3 en las estrategias del pipeline (37).* Con peso 0,5 perdieron A (−8,8 M), B (−3,3 M) y C (−14,3 M) frente
+  a sus respectivos controles. Se mantienen los targets originales.
+- *Reordenamiento de B cerca del corte (38).* Mezclar el ranking original con el de `BAJA+3` perdió 9,9 M con 50/50 y
+  5,5 M con 75/25. El AUC quedó prácticamente igual.
+- *B solo con BAJA+2 positiva (39).* Con la misma ventana hasta `t−2`, perdió 130,9 M frente a B original. El AUC
+  sobre `BAJA+2` bajó de 0,94226 a 0,93543.
+- *Reordenamiento de A y C cerca del corte (40–41).* A ganó 1,1 M y superó al control en solo dos de cuatro meses. C
+  perdió con las dos mezclas. El AUC quedó prácticamente igual. Ninguna alcanzó el criterio de adopción.
 
 **Hiperparámetros (optimización bayesiana).** Optuna (TPE) sobre `num_leaves`, `learning_rate`, `min_data_in_leaf`,
 `feature_fraction`, `bagging_fraction` e iteraciones, replicando cada estrategia como corre en el pipeline, con un
