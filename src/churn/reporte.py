@@ -374,6 +374,22 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         fig.update_layout(barmode="stack", bargap=0.35)
         fig.update_yaxes(range=[0, limite * 1.1])
         oper.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+    sem = q("SELECT * FROM semillas ORDER BY mes")
+    sem = sem[sem["mes"].isin(prod)]
+    if not sem.empty:
+        fig = go.Figure()
+        for est, g in sem.groupby("estrategia"):
+            fig.add_trace(go.Bar(x=g["mes"].astype(str), y=g["semillas"], name=f"{est}: semillas",
+                                 marker=dict(color=color(est), cornerradius=3), customdata=g[["minutos_entreno", "motivo"]],
+                                 hovertemplate="%{y} semillas · %{customdata[0]:.1f} min de entrenamiento<br>%{customdata[1]}<extra></extra>"))
+            fig.add_hline(y=int(g["minimo"].iloc[-1]), line=dict(color=TINTA2, dash="dot", width=1),
+                          annotation_text=f"mínimo {int(g['minimo'].iloc[-1])}", annotation_position="bottom left")
+        _layout(fig, 240, "Semillas adaptables: cuántas entrenó cada mes", leyenda=False)
+        fig.update_yaxes(range=[0, int(sem["maximo"].max()) + 1])
+        oper.append("<div class='panel'>" + _html_fig(fig) + "</div>")
+        tabla = sem[["mes", "estrategia", "semillas", "minimo", "maximo", "minutos_entreno", "segundos_por_semilla",
+                     "minutos_al_terminar", "reserva_minutos", "motivo"]].round(2)
+        oper.append(_plegable("Semillas por mes: entrenamiento, reserva y por qué se cortó", _tabla(tabla)))
     if not alertas.empty:
         oper.append(_plegable(f"Todas las alertas ({len(alertas)})", _tabla(alertas)))
     oper.append(_plegable("Archivos procesados", _tabla(registro)))

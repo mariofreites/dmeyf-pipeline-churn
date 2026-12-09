@@ -59,7 +59,14 @@ estrategias:
     ranking: true
     ventana_meses: 6          # últimos meses con clase conocida
     fraccion_continua: 0.10   # undersampling de CONTINUA (todas las bajas entran)
-    semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376]   # se reentrena cada mes
+    # Semillas adaptables: cada mes entrena siempre las 10 primeras y agrega las siguientes, en este orden, mientras el
+    # mes completo (desde que se copió el archivo hasta el reporte) vaya a terminar dentro de objetivo_minutos. La
+    # reserva para puntuar, la salida y el reporte se mide con el mes anterior (el primer mes usa reserva_inicial_minutos).
+    semillas: [101737, 303011, 602909, 707717, 906007, 568318, 641463, 591763, 616818, 193376,
+               270209, 384127, 455903, 529171, 662317, 738923, 811249, 877001, 925733, 990013]
+    semillas_min: 10
+    objetivo_minutos: 14
+    reserva_inicial_minutos: 4
 
 decision:
   inicial: B                  # campeona hasta que haya ganancia real para comparar
@@ -79,3 +86,7 @@ limite_minutos: 15
 
 snapshot:            # copias de data/ y modelos/ (ver README, Snapshot)
   carpeta: ~/buckets/b1/pipeline/snapshots
+
+respaldo:            # después de cada mes: salida, reporte y base; y cada snapshot (ver README, Respaldo en el bucket)
+  carpeta: ~/buckets/b1/pipeline/respaldo
+  montaje: ~/buckets/b1   # si el bucket no está montado ahí, no se copia y solo se avisa

@@ -33,7 +33,7 @@ def construir_dataset(X, y, features, free_raw_data=False):
     return dtrain
 
 
-def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None):
+def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None, seguir=None):
     """Entrena un LightGBM por semilla. Lo usan el pipeline (Estrategia.entrenar) y el laboratorio (lab.py).
 
     X, y (bool) y clase (BAJA+1/BAJA+2/CONTINUA) tienen una fila por cliente y mes de entrenamiento.
@@ -41,6 +41,9 @@ def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None)
          fraccion_continua (None = sin undersampling).
     dtrain: Dataset completo ya construido (el laboratorio lo reutiliza entre semillas y variantes).
     destino: carpeta donde guardar modelo_s<semilla>.txt (el laboratorio no guarda).
+    seguir: función opcional (semillas ya entrenadas, segundos promedio por semilla) -> bool. Se consulta antes de cada
+         semilla a partir de la segunda; si devuelve False se corta ahí (semillas adaptables de B, siempre en el orden
+         de la lista). Sin `seguir` se entrenan todas.
     Devuelve (boosters por semilla, importancia media por ganancia, filas y hash de índices por semilla).
     """
     fraccion = cfg.get("fraccion_continua")
@@ -54,7 +57,11 @@ def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None)
     boosters = {}
     importancia = np.zeros(dtrain.num_feature())
     filas_por_semilla = {}
+    segundos = []
     for s in cfg["semillas"]:
+        if seguir is not None and boosters and not seguir(len(boosters), float(np.mean(segundos))):
+            break
+        t_semilla = time.perf_counter()
         if fraccion:
             # todas las bajas + una fracción de CONTINUA, con un sorteo propio de cada semilla
             rng = np.random.default_rng(s)
@@ -78,7 +85,8 @@ def entrenar_modelos(X, y, clase, cfg, features=None, dtrain=None, destino=None)
             booster.save_model(str(destino / f"modelo_s{s}.txt"))
         boosters[s] = booster
         importancia += booster.feature_importance("gain")
-    return boosters, importancia / len(cfg["semillas"]), filas_por_semilla
+        segundos.append(time.perf_counter() - t_semilla)
+    return boosters, importancia / len(boosters), filas_por_semilla
 
 
 class Estrategia:
@@ -88,6 +96,9 @@ class Estrategia:
         self.reentrena = cfg.get("reentrena", False)
         self.tipo = "rank" if cfg.get("ranking") else "crudo"
         self.semillas = cfg.get("semillas", [101737])
+        # Semillas adaptables (B): se entrenan siempre las primeras `semillas_min` de la lista y se siguen agregando, en
+        # orden, mientras el mes completo vaya a terminar dentro de `objetivo_minutos` (ver pipeline.paso_reentreno).
+        self.semillas_min = cfg.get("semillas_min")
         # lo que cada estrategia puede pisar de la configuración global del modelo
         self.positivos = cfg.get("positivos", CFG["modelo"]["positivos"])
         self.hiperparametros = {**CFG["modelo"]["hiperparametros"], **cfg.get("hiperparametros", {})}
@@ -110,12 +121,21 @@ class Estrategia:
             return rango(*CFG["modelo"]["meses_congelado"])
         return sorted(meses_etiquetados)[-self.cfg["ventana_meses"]:]
 
-    def cfg_entrenamiento(self):
-        return {"semillas": self.semillas, "hiperparametros": self.hiperparametros, "iteraciones": self.iteraciones,
+    def cfg_entrenamiento(self, semillas=None):
+        return {"semillas": semillas or self.semillas, "hiperparametros": self.hiperparametros, "iteraciones": self.iteraciones,
                 "escalar_min_data": self.escalar_min_data, "fraccion_continua": self.cfg.get("fraccion_continua")}
 
-    def entrenar(self, con, meses):
+    def entrenar(self, con, meses, seguir=None):
+        """Entrena una versión nueva. `seguir` (solo si la estrategia tiene semillas_min) decide si se agrega cada
+        semilla después del mínimo; sin reloj (bootstrap) se entrenan solo las `semillas_min` primeras."""
         t0 = time.perf_counter()
+        semillas = self.semillas
+        if self.semillas_min and seguir is None:
+            semillas = self.semillas[:self.semillas_min]
+        minimo = self.semillas_min or len(semillas)
+        seguir_min = None
+        if self.semillas_min and seguir is not None:
+            seguir_min = lambda n, seg: n < minimo or seguir(n, seg)
         ids, X, features = cargar_variables(self.tipo, meses)
         clase = con.execute(
             f"SELECT numero_de_cliente, mes AS foto_mes, clase_ternaria FROM clase WHERE mes IN ({', '.join(map(str, meses))})"
@@ -126,10 +146,12 @@ class Estrategia:
         y = ids["clase_ternaria"].isin(self.positivos).to_numpy()
         version = self.dir / f"v{datetime.now():%Y%m%d_%H%M%S}_{meses[-1]}"
         version.mkdir(parents=True, exist_ok=True)
-        _, importancia, filas_por_semilla = entrenar_modelos(
-            X, y, ids["clase_ternaria"].to_numpy(), self.cfg_entrenamiento(), features=features, destino=version)
+        boosters, importancia, filas_por_semilla = entrenar_modelos(
+            X, y, ids["clase_ternaria"].to_numpy(), self.cfg_entrenamiento(semillas), features=features, destino=version,
+            seguir=seguir_min)
+        usadas = list(boosters)
         filas_medias = int(round(np.mean([v["filas"] for v in filas_por_semilla.values()])))
-        meta = {"estrategia": self.nombre, "meses": meses, "features": features, "semillas": self.semillas,
+        meta = {"estrategia": self.nombre, "meses": meses, "features": features, "semillas": usadas,
                 "filas": filas_medias, "filas_por_semilla": filas_por_semilla,
                 "segundos": time.perf_counter() - t0}
         (version / "meta.json").write_text(json.dumps(meta))

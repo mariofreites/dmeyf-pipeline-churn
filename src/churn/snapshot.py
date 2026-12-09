@@ -84,6 +84,8 @@ def guardar(nombre=None):
         (destino / f"{nombre}.json.tmp").write_text(json.dumps(info, indent=2))
         (destino / f"{nombre}.json.tmp").replace(destino / f"{nombre}.json")
         print(f"Snapshot guardado: {destino / nombre}.tar")
+        from .respaldo import respaldar_snapshot
+        respaldar_snapshot(destino / f"{nombre}.tar", destino / f"{nombre}.json")
         if info["cambios_sin_commit"]:
             print("Aviso: el repo tenía cambios sin commitear; el commit del snapshot no describe todo el código.")
     finally:

@@ -29,7 +29,7 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 16 | Ventana de 12 meses (contra 6) | −0,5 % | gana la mayoría, pero pierde fuerte en un mes | Descartada |
 | 17 | Comité de ventanas (5 semillas con 6 meses + 5 con 12) | +0,3 % en promedio de repartos; el intervalo incluye 0 | — | Descartada |
 | 18 | Peso a meses recientes (exponencial / lineal) | +0,05 % / −0,27 % | 3 de 5 | Descartada |
-| 19 | Ensamble A+B+C | −0,3 % | 2 de 5 | Descartada |
+| 19 | Ensamble A+B+C (repetido con la configuración actual, 6 variantes) | −0,3 %; repetido: ninguna variante gana en las dos tandas de meses | 2 de 5 | Descartada |
 | 20 | Undersampling al 20 % (contra 10 %) | +0,3 % (t = 0,6), 1,5 veces más lento | 2 de 5 | Descartada |
 | 21 | Peso x3 a BAJA+2 | −0,4 %, AUC baja | 2 de 5 | Descartada |
 | 22 | Montos de Visa y Master sumados | 0,0 % | 3 de 5 | Descartada |
@@ -41,6 +41,7 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 28 | Variables rotas del mes puntuado imputadas con el mes anterior del cliente | Empata en meses con rotas poco importantes; +5,7 % (t = 5,3) en B y +11 % en C en el mes con 32 rotas | no pierde ninguno | **Adoptada** |
 | 29 | Optimización bayesiana de hiperparámetros de B (Optuna, 281 pruebas) | Mejor candidata +0,2 % (t = 0,6) en la verificación | 3 de 5 | Descartada; B sigue con los del baseline |
 | 30 | Optimización bayesiana de hiperparámetros de C (Optuna) | +2,2 % (t = 5,4) en la búsqueda; en la segunda tanda de meses +0,2 % (t = 0,5) y −22 M en el mes roto sin imputar | 3 de 6 | Descartada; C sigue con los del baseline |
+| 31 | Semillas adaptables en B (10 a 20 según el tiempo del mes) | Sin número: es operación (usa el margen contra los 15 minutos sin pasarse) | — | **Adoptada** |
 
 ## Cómo medimos
 
@@ -100,6 +101,12 @@ variables poco importantes y en el mes con 32 rotas (entre ellas 4 de las 40 má
 anularlas pierde (−15 M en ese mes), así que anular sigue siendo lo correcto para entrenar.
 `src/churn/datos.py` (`_escribir_prediccion`), probado en `tests/test_imputacion.py`.
 
+**9. Semillas adaptables en B.** B entrena siempre 10 semillas y agrega más, en un orden fijo y hasta 20, mientras el
+mes completo vaya a terminar en 14 minutos (la reserva para puntuar, la salida y el reporte se mide con el mes
+anterior). *Por qué:* el semillerío baja la varianza y el margen contra el límite estaba sin usar; si un mes viene
+lento, B se queda en 10 y no se pasa. Más de 10 semillas casi no suma en promedio (con A y C, 20 dieron lo mismo que 10),
+así que es una mejora de estabilidad, no de ganancia esperada. El reporte muestra cuántas usó cada mes.
+
 ## Descartadas
 
 **Variables nuevas**
@@ -140,6 +147,10 @@ anularlas pierde (−15 M en ese mes), así que anular sigue siendo lo correcto 
 
 **Combinación y elección**
 - *Ensamble A+B+C* (promedio de probabilidades o de ranking): −0,3 %, gana 2 de 5. B+C dio +0,5 % pero t = 1,7: ruido.
+  Repetido con la configuración actual (920 variables, 10 semillas) y 6 variantes (promedio de probabilidades, con B
+  recalibrada, de rankings, de a pares y con pesos elegidos en una tanda y aplicados en otra): ninguna le gana a B en
+  las dos tandas de meses. Las que pesan parejo a las tres pierden en el mes con variables rotas, donde A y C
+  congeladas caen 9-10 %. No costaría tiempo (las tres ya se puntúan), pero no suma.
 - *Elegir la campeona* por ganancia al corte (actual), promedio de la curva entre 3.000 y 6.000 envíos o máximo de la
   curva: los tres eligen lo mismo. Con el margen del 2 % se elige siempre la mejor; sin margen hay un cambio que pierde
   5,5 M. Se mantiene el criterio actual con margen.
@@ -166,6 +177,7 @@ Código y guía para correrlo en VMs spot en [`experimentos/optuna/`](experiment
 - *C*: en la búsqueda, +2,2 % (t = 5,4, 5 de 5). Validada en otra tanda de meses, con la misma C congelada del
   pipeline y 5 semillas: +0,2 % (t = 0,5, 3 de 6). Sin la imputación de rotas pierde 22 M en el mes roto (es más
   sensible a variables faltantes). No se adopta: lo que ganaba era propio de los meses de la búsqueda.
+- Por eso A, B y C siguen con los hiperparámetros del baseline.
 
 ## Aprendizajes
 

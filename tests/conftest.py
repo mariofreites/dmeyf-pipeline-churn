@@ -28,6 +28,8 @@ class Pipeline:
         self.raiz = raiz
         self.input = raiz / "input"
         self.output = raiz / "output"
+        self.respaldo = raiz.parent / "respaldo"   # respaldo "al bucket" de la prueba
+        self.env = {}                              # variables de entorno extra para `churn`
 
     def mes(self, mes) -> pd.DataFrame:
         """Un mes de prueba exportado del dataset (sin clase), como lo entregaría la cátedra."""
@@ -42,7 +44,8 @@ class Pipeline:
         return destino
 
     def churn(self, *args, ok=True):
-        env = {**os.environ, "CHURN_HOME": str(self.raiz), "CHURN_MUESTRA": muestra()}
+        env = {**os.environ, "CHURN_HOME": str(self.raiz), "CHURN_MUESTRA": muestra(),
+               "CHURN_RESPALDO": str(self.respaldo), **self.env}
         r = subprocess.run([sys.executable, "-m", "churn.cli", *args], cwd=self.raiz, env=env,
                            capture_output=True, text=True, timeout=1800)
         salida = r.stdout + r.stderr
