@@ -1,6 +1,6 @@
 # Experimentos
 
-Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **27 ideas**; adoptamos 7
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **37 ideas**; adoptamos 7
 (4 mejoran la ganancia; las otras 3 son de velocidad, robustez o reporte). Casi todo lo demás quedó dentro del ruido
 o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
@@ -38,6 +38,16 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 25 | zLightGBM (canaritos 1 a 1) | −2,2 %, 2-3,5 veces más lento | 1 de 5 | Descartada |
 | 26 | Hiperparámetros de B: `min_data_in_leaf` 1000 o `learning_rate` 0,03 con 300 iteraciones | +1,65 M en el ensamble (menos que el ruido); pareada −0,9 M y −1,7 M | 3 de 4 | Descartada; `learning_rate` 0,03 queda de plan B por velocidad |
 | 27 | Revisión del corte fijo de 3,2 % con el modelo actual | ~5 M por mes debajo del óptimo (que mira la clase); ~3 M arriba del corte por curva | — | Se mantiene 3,2 % |
+| 28 | Indicadores de faltantes | Contra el manejo original de faltantes: crudo −0,88 M/mes; rank +0,22 M/mes | 1 de 5 en ambos | Descartada |
+| 29 | Imputación Ridge de cinco variables | Contra el manejo original de faltantes: crudo −0,88 M/mes; rank +0,88 M/mes | 3 de 5 crudo; 2 de 5 rank | Descartada |
+| 30 | `BAJA+3` positiva con peso 1, piloto de 2019 | En enero–abril con el código anterior: +4,4 M contra B original `t−2` | 2 de 4 en 2020 | Descartada |
+| 31 | Optuna con pesos por clase | Sin comparación directa contra B original `t−2` | — | Descartada |
+| 32 | Pesos fijos 0,25, 0,5 y 1 para `BAJA+3` en 2019 | En enero–abril con el código anterior: el mejor peso, 0,5, sumó +7,7 M contra B original `t−2` | 2 de 4 en 2020 con peso 0,5 | Descartada |
+| 33 | Incorporar `BAJA+3` al target de A, B o C sin reordenar | Peso 0,5 frente a cada estrategia original: A −8,8 M, B −3,3 M y C −14,3 M | A 1 de 4; B 2 de 4; C 1 de 4 | Descartada |
+| 34 | Reordenar B original `t−2` cerca del corte | Contra B original: −9,9 M con 50/50 y −5,5 M con 75/25 | 0 de 4 y 1 de 4 | Descartada |
+| 35 | B con solo `BAJA+2` positiva y `t−2` | Contra B original: −130,9 M; AUC 0,94226 → 0,93543 | 0 de 4 | Descartada |
+| 36 | Reordenar A original cerca del corte, 50/50 | Contra A original: +1,1 M (+0,2 %); AUC prácticamente igual | 2 de 4 | Descartada |
+| 37 | Reordenar C original cerca del corte, 50/50 o 75/25 | Contra C original: −1,1 M con 50/50 y −2,2 M con 75/25 | 0 de 4 en ambos | Descartada |
 
 ## Cómo medimos
 
@@ -142,6 +152,27 @@ si el score cambió de golpe. Solo reporte.
   porque el modelo sobreestima las bajas cuando el mes cambia.
 - *Revisión del 3,2 % con el modelo actual*: queda unos 5 M por mes debajo del óptimo de cada mes (que es optimista,
   porque mira la clase del mismo mes) y le gana unos 3 M al corte por curva. Se mantiene.
+
+**Faltantes**
+- *Indicadores de ausencia e imputación Ridge (28–29).* De junio a octubre de 2019, la mejor variante fue Ridge con
+  variables rankeadas (+0,88 M/mes), pero ganó solo dos de cinco meses y la diferencia quedó dentro del ruido entre
+  semillas. Se mantiene el tratamiento original de LightGBM.
+
+**Targets**
+- *BAJA+3 y pesos por clase (30–32).* Los pilotos de 2019 mejoraron frente al control de laboratorio con `t−3`.
+  Optuna tampoco superó a las tres bajas con peso igual. Al comparar contra B original con `t−2`, los pesos fijos
+  mejoraron solo dos de cuatro meses de enero a abril de 2020 con el código anterior. No alcanzaron para cambiar
+  el target.
+- *BAJA+3 en las estrategias del pipeline (33).* Con peso 0,5 y el `main` evaluado, de enero a abril de 2020
+  perdieron A (−8,8 M), B (−3,3 M) y C (−14,3 M) frente a sus respectivos controles. Se mantienen los targets
+  originales.
+- *Reordenamiento de B cerca del corte (34).* De enero a abril de 2020, mezclar el ranking original con el de
+  `BAJA+3` perdió 9,9 M con 50/50 y 5,5 M con 75/25. El AUC quedó prácticamente igual.
+- *B solo con BAJA+2 positiva (35).* De enero a abril de 2020, con la misma ventana hasta `t−2`, perdió 130,9 M
+  frente a B original. El AUC sobre `BAJA+2` bajó de 0,94226 a 0,93543.
+- *Reordenamiento de A y C cerca del corte (36–37).* De enero a abril de 2020, A ganó 1,1 M y superó al control
+  en solo dos de cuatro meses. C perdió con las dos mezclas. El AUC quedó prácticamente igual. Ninguna alcanzó el
+  criterio de adopción de ganar al menos cuatro de cinco meses.
 
 **No probadas:** optimización bayesiana de hiperparámetros (no entra en los 15 minutos y los hiperparámetros del
 baseline ya rinden; las ideas se midieron con ellos, sin retunear). Solo se probaron a mano dos variantes de B (fila 26).
