@@ -661,7 +661,7 @@ function pintar() {
   const min = D.reg[M][1] || 0, lim = D.limite;
   const sinClase = "llega 2 meses después";
   const k = [
-    ["Estado del mes", estadoTxt[s], `${al.filter(a => a[0] === "alta").length} alta · ${al.filter(a => a[0] === "media").length} media · ${rotas} variables rotas`, ESTADO[s],
+    ["Estado del mes", estadoTxt[s], `${al.filter(a => a[0] === "alta").length} alta · ${al.filter(a => a[0] === "media").length} media · ${rotas} ${rotas === 1 ? "variable rota" : "variables rotas"}`, ESTADO[s],
      "Semáforo según las alertas del mes: rojo si la corrida falló o hay alguna alerta alta (por ejemplo, variables importantes rotas)."],
     [`Ganancia real ${mtxt(L)}`, r ? `${fmt(r.g)} M` : "–", r ? `entregó ${eL} · ${delta(r.g, rp && rp.g, 1, " M")}` : sinClase, null,
      "Ganancia de la estrategia entregada en el último mes con clase conocida (dos meses antes del elegido)."],
@@ -736,11 +736,12 @@ function pintar() {
   // salud de datos: mapa por estado
   const niv = {ok: 0, vigilar: 1, drift: 2, rota: 3, faltante: 3};
   const vars = D.vars;
-  dibujar("f_dat", [{type: "heatmap", x: prod.map(mtxt), y: vars.map((v, i) => `${i + 1}. ${v.length > 18 ? v.slice(0, 17) + "…" : v}`),
+  dibujar("f_dat", [{type: "heatmap", x: prod.map(m => mtxt(m).replace("-", "<br>")),   // mes en dos renglones: la grilla es angosta
+    y: vars.map((v, i) => `${i + 1}. ${v.length > 18 ? v.slice(0, 17) + "…" : v}`),
     z: vars.map(v => prod.map(m => niv[((D.chq[v] || {})[m] || [0, "ok"])[1]] || 0)), zmin: 0, zmax: 3, showscale: false, xgap: 2, ygap: 2,
     colorscale: [[0, "#eef0f3"], [0.2, "#eef0f3"], [0.2, "#e3b26b"], [0.5, "#e3b26b"], [0.5, ORO], [0.8, ORO], [0.8, ESTADO.alta], [1, ESTADO.alta]],
-    customdata: vars.map(v => prod.map(m => (D.chq[v] || {})[m] || [0, "ok"])), hovertemplate: "%{y} · %{x}<br>PSI %{customdata[0]:.2f} · %{customdata[1]}<extra></extra>"}],
-    {showlegend: false, hovermode: "closest", margin: {l: 140, r: 8, t: 6, b: 28}, xaxis: {type: "category", tickfont: {size: 11}, gridcolor: "rgba(0,0,0,0)"},
+    customdata: vars.map(v => prod.map(m => (D.chq[v] || {})[m] || [0, "ok"])), text: vars.map(() => prod.map(mtxt)), hovertemplate: "%{y} · %{text}<br>PSI %{customdata[0]:.2f} · %{customdata[1]}<extra></extra>"}],
+    {showlegend: false, hovermode: "closest", margin: {l: 140, r: 8, t: 6, b: 36}, xaxis: {type: "category", tickangle: 0, tickfont: {size: 10}, gridcolor: "rgba(0,0,0,0)"},
      yaxis: {autorange: "reversed", tickfont: {size: 11}, gridcolor: "rgba(0,0,0,0)"}});
 
   // tabla de meses
