@@ -33,6 +33,31 @@ TINTA, TINTA2, GRILLA, EJE, FONDO = "#101828", "#5b6475", "#e6e8ec", "#c9ced6", 
 FUENTE = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif'
 
 
+MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
+
+
+def mes_txt(m):
+    """201911 -> NOV-2019, para ejes y títulos (las tablas siguen con 201911, como los archivos)."""
+    m = int(m)
+    return f"{MESES[m % 100 - 1]}-{m // 100}"
+
+
+def num_es(x, d=1):
+    """Número con formato argentino: punto de miles y coma decimal (1.234,5)."""
+    if x is None or pd.isna(x):
+        return ""
+    return f"{float(x):,.{d}f}".replace(",", "@").replace(".", ",").replace("@", ".")
+
+
+def pct_es(x, d=1):
+    return "" if x is None or pd.isna(x) else num_es(float(x) * 100, d) + " %"
+
+
+def decimales_es(texto):
+    """Mensajes guardados por el pipeline con punto decimal (13.4 min, PSI 0.15) -> coma decimal."""
+    return re.sub(r"(?<=\d)\.(?=\d)", ",", str(texto)) if isinstance(texto, str) else texto
+
+
 def color(e, i=0):
     return COLOR.get(e, EXTRA[i % len(EXTRA)])
 
@@ -45,7 +70,7 @@ def _layout(fig, alto=320, titulo=None, leyenda=True):
     fig.update_layout(
         height=alto, margin=dict(l=56, r=24, t=44 if titulo else 12, b=44),
         title=dict(text=titulo, x=0, xanchor="left", font=dict(size=14, color=TINTA)) if titulo else None,
-        paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", font=dict(family=FUENTE, size=12, color=TINTA2),
+        paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", font=dict(family=FUENTE, size=12, color=TINTA2), separators=",.",
         hoverlabel=dict(font=dict(family=FUENTE)), hovermode="x unified",
         showlegend=leyenda, legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right", title=None),
     )
@@ -63,7 +88,7 @@ def _tabla(df, max_filas=200):
     if df is None or df.empty:
         return "<p class='nota'>Sin datos todavía.</p>"
     return df.head(max_filas).to_html(index=False, classes="tabla", border=0, na_rep="",
-                                      float_format=lambda x: f"{x:,.3f}")
+                                      float_format=lambda x: num_es(x, 3))
 
 
 def _plegable(titulo, contenido):
@@ -112,19 +137,24 @@ def _perfil_contactados(q, mes, decisiones):
     previos = [m for m in meses_historia() if m < mes]
     ant = previos[-1] if previos else None
     cont, cont_ant, cartera = medianas(mes, True), medianas(ant, True), medianas(mes, False)
-    rotas = set(q(f"SELECT variable FROM anuladas WHERE mes = {mes}")["variable"])
+    def rotas(m):
+        return set() if m is None else set(q(f"SELECT variable FROM anuladas WHERE mes = {m}")["variable"])
+
+    def columna(meds, m):
+        # una variable que vino rota ese mes trae ceros o vacíos: su mediana no dice nada de los clientes
+        r = rotas(m)
+        return ["-" if meds is None or pd.isna(meds[v]) else "rota" if v in r else num_es(meds[v], 0) for v in vars_]
+
     filas = pd.DataFrame({
-        "variable": [PERFIL[v] + (" (vino rota este mes)" if v in rotas else "") for v in vars_],
-        f"contactados {mes}": [cont[v] for v in vars_],
-        f"contactados {ant}": [cont_ant[v] if cont_ant is not None else None for v in vars_],
-        f"toda la cartera {mes}": [cartera[v] for v in vars_],
+        "variable": [PERFIL[v] for v in vars_],
+        f"contactados {mes}": columna(cont, mes),
+        f"contactados {ant}": columna(cont_ant, ant),
+        f"toda la cartera {mes}": columna(cartera, mes),
     })
-    for c in filas.columns[1:]:
-        filas[c] = filas[c].map(lambda x: "-" if pd.isna(x) else f"{x:,.0f}")
     nota = ("<p class='nota'>Mediana de cada variable entre los clientes con enviar = 1 de la estrategia entregada, contra el "
             "mes anterior y contra toda la cartera. Sirve a marketing para armar el mensaje y para ver si cambió a quién "
-            "se contacta.</p>")
-    return _plegable(f"Perfil de los clientes contactados en {mes} (estrategia {dec[mes]})", nota + _tabla(filas))
+            "se contacta. <b>rota</b> = esa variable vino en cero o vacía ese mes, así que su mediana no se muestra.</p>")
+    return _plegable(f"Perfil de los clientes contactados en {mes_txt(mes)} (estrategia {dec[mes]})", nota + _tabla(filas))
 
 
 
@@ -232,7 +262,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
 
     if not metricas.empty:
         m = metricas.copy()
-        m["mes_txt"] = m["mes"].astype(str)
+        m["mes_txt"] = m["mes"].map(mes_txt)
         # ganancia acumulada
         acum = m.sort_values("mes").copy()
         acum["acum"] = acum.groupby("estrategia")["ganancia"].cumsum()
@@ -261,7 +291,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
             fig.add_trace(go.Scatter(x=xs, y=curva[xs - 1], name=e, mode="lines", line=dict(color=color(e, i), width=2.5),
                                      hovertemplate="%{x:,} envíos: %{y:,.1f} M"))
         corte = int(pred[pred["estrategia"] == estrategias[0]]["enviar"].sum()) if not pred.empty else 0
-        _layout(fig, 320, f"Curva de ganancia de {ult_etq}: ganancia según cuántos clientes se contactan")
+        _layout(fig, 320, f"Curva de ganancia de {mes_txt(ult_etq)}: ganancia según cuántos clientes se contactan")
         fig.update_xaxes(type="linear", title=dict(text="clientes contactados (ordenados por probabilidad)", font=dict(color=TINTA2)))
         fig.update_layout(hovermode="closest")
         if corte:
@@ -293,7 +323,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
             LEFT JOIN env b ON b.mes = a.mes AND b.estrategia = bb.estrategia AND b.numero_de_cliente = a.numero_de_cliente
             GROUP BY ALL ORDER BY 1, 2""")
         if not solap.empty:
-            solap["mes_txt"] = solap["mes"].astype(str)
+            solap["mes_txt"] = solap["mes"].map(mes_txt)
             fig = go.Figure()
             for i, (par, g) in enumerate(solap.groupby("par")):
                 fig.add_trace(go.Scatter(x=g["mes_txt"], y=g["coincidencia"], name=par, mode="lines+markers",
@@ -307,8 +337,16 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
     if mes is not None:
         estr.append(_perfil_contactados(q, mes, decisiones))
     if not metricas.empty:
-        tabla = metricas.assign(perdida_por_corte=metricas["ganancia_optima"] - metricas["ganancia"])
-        estr.append(_plegable("Tabla de métricas por mes y estrategia", _tabla(tabla)))
+        mt = metricas
+        tabla = pd.DataFrame({
+            "mes": mt["mes"], "estrategia": mt["estrategia"], "envíos": mt["envios"].map(lambda x: num_es(x, 0)),
+            "ganancia (M)": mt["ganancia"].map(num_es), "techo (M)": mt["ganancia_optima"].map(num_es),
+            "envíos del techo": mt["envios_optimos"].map(lambda x: num_es(x, 0)),
+            "dejado por el corte (M)": (mt["ganancia_optima"] - mt["ganancia"]).map(num_es),
+            "AUC": mt["auc"].map(lambda x: num_es(x, 3)), "BAJA+2 del mes": mt["baja2"].map(lambda x: num_es(x, 0))})
+        estr.append(_plegable("Tabla de métricas por mes y estrategia",
+                              "<p class='nota'>Ganancia en millones. Techo: la ganancia con el mejor corte posible ese mes.</p>"
+                              + _tabla(tabla)))
     if not decisiones.empty:
         estr.append(_plegable("Historial de decisiones", _tabla(decisiones)))
 
@@ -321,7 +359,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         estado = ch[ch["variable"].isin(orden)].pivot(index="variable", columns="mes", values="estado").reindex(orden)
         texto = estado.map(lambda s: "rota" if s in ("rota", "faltante") else "")
         fig = go.Figure(go.Heatmap(
-            z=mapa.values.clip(0, 1), x=[str(c) for c in mapa.columns], y=[f"{i + 1}. {v}" for i, v in enumerate(mapa.index)],
+            z=mapa.values.clip(0, 1), x=[mes_txt(c) for c in mapa.columns], y=[f"{i + 1}. {v}" for i, v in enumerate(mapa.index)],
             text=texto.values, texttemplate="%{text}", textfont=dict(color="#ffffff", size=11),
             zmin=0, zmax=0.5, colorscale=[[0, "#f3f5f8"], [0.2, "#c3cfdf"], [0.5, "#6f8db3"], [1, NAVY]],
             colorbar=dict(title="PSI", thickness=12), xgap=2, ygap=2,
@@ -337,7 +375,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         fig = go.Figure()
         for est, col, nombre in (("rota", ESTADO["alta"], "rotas"), ("faltante", "#d9826f", "faltantes"),
                                  ("drift", ORO, "drift fuerte"), ("vigilar", "#c9ced6", "a vigilar")):
-            fig.add_trace(go.Bar(x=[str(c) for c in conteo.index], y=conteo[est], name=nombre, marker=dict(color=col),
+            fig.add_trace(go.Bar(x=[mes_txt(c) for c in conteo.index], y=conteo[est], name=nombre, marker=dict(color=col),
                                  hovertemplate="%{y} variables"))
         _layout(fig, 280, "Cantidad de variables con problemas, por mes")
         fig.update_layout(barmode="stack", bargap=0.35)
@@ -346,14 +384,20 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         clientes = envios.drop_duplicates("mes")[["mes", "clientes"]]
         clientes = clientes[clientes["mes"].isin(prod)]
         if not clientes.empty:
-            fig = go.Figure(go.Bar(x=clientes["mes"].astype(str), y=clientes["clientes"], marker=dict(color="#8aa4c8", cornerradius=3),
+            fig = go.Figure(go.Bar(x=clientes["mes"].map(mes_txt), y=clientes["clientes"], marker=dict(color="#8aa4c8", cornerradius=3),
                                    hovertemplate="%{y:,} clientes<extra></extra>"))
             _layout(fig, 240, "Clientes en cada archivo", leyenda=False)
             datos.append("<div class='panel'>" + _html_fig(fig) + "</div>")
 
         problemas = ch[ch["estado"].isin(["rota", "faltante", "drift"])].sort_values(["mes", "importancia_rank"], ascending=[False, True])
+        tabla = pd.DataFrame({
+            "mes": problemas["mes"], "variable": problemas["variable"], "estado": problemas["estado"],
+            "puesto en importancia": problemas["importancia_rank"].map(lambda x: num_es(x, 0)),
+            "PSI": problemas["psi"].map(lambda x: num_es(x, 2)),
+            "nulos": problemas["nulos"].map(pct_es), "nulos en la referencia": problemas["nulos_ref"].map(pct_es),
+            "ceros": problemas["ceros"].map(pct_es), "ceros en la referencia": problemas["ceros_ref"].map(pct_es)})
         datos.append(_plegable("Detalle de variables rotas, faltantes o con drift",
-                               _tabla(problemas[["mes", "variable", "estado", "importancia_rank", "psi", "nulos", "nulos_ref", "ceros", "ceros_ref"]])))
+                               "<p class='nota'>Referencia: los meses de 2019 contra los que se mide el drift.</p>" + _tabla(tabla)))
     else:
         datos.append(_sin_datos("Sin chequeos todavía."))
 
@@ -366,7 +410,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         tonos = ["#dbe3ee", "#b9c8dc", "#94abc8", "#6f8db3", "#4c709d", "#2f5584", "#1a3c68", NAVY]
         for i, p in enumerate(pasos):
             g = t[t["paso"] == p]
-            fig.add_trace(go.Bar(x=g["mes"].astype(str), y=g["minutos"], name=p, marker=dict(color=tonos[i % len(tonos)]),
+            fig.add_trace(go.Bar(x=g["mes"].map(mes_txt), y=g["minutos"], name=p, marker=dict(color=tonos[i % len(tonos)]),
                                  hovertemplate="%{y:.1f} min"))
         fig.add_hline(y=limite, line=dict(color=ESTADO["alta"], dash="dash", width=1.5), annotation_text=f"límite {limite} min",
                       annotation_position="top left")
@@ -379,7 +423,7 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
     if not sem.empty:
         fig = go.Figure()
         for est, g in sem.groupby("estrategia"):
-            fig.add_trace(go.Bar(x=g["mes"].astype(str), y=g["semillas"], name=f"{est}: semillas",
+            fig.add_trace(go.Bar(x=g["mes"].map(mes_txt), y=g["semillas"], name=f"{est}: semillas",
                                  marker=dict(color=color(est), cornerradius=3), customdata=g[["minutos_entreno", "motivo"]],
                                  hovertemplate="%{y} semillas · %{customdata[0]:.1f} min de entrenamiento<br>%{customdata[1]}<extra></extra>"))
             fig.add_hline(y=int(g["minimo"].iloc[-1]), line=dict(color=TINTA2, dash="dot", width=1),
@@ -387,17 +431,50 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         _layout(fig, 240, "Semillas adaptables: cuántas entrenó cada mes", leyenda=False)
         fig.update_yaxes(range=[0, int(sem["maximo"].max()) + 1])
         oper.append("<div class='panel'>" + _html_fig(fig) + "</div>")
-        tabla = sem[["mes", "estrategia", "semillas", "minimo", "maximo", "minutos_entreno", "segundos_por_semilla",
-                     "minutos_al_terminar", "reserva_minutos", "motivo"]].round(2)
+        tabla = pd.DataFrame({
+            "mes": sem["mes"], "estrategia": sem["estrategia"], "semillas": sem["semillas"], "mínimo": sem["minimo"],
+            "máximo": sem["maximo"], "minutos de entrenamiento": sem["minutos_entreno"].map(num_es),
+            "segundos por semilla": sem["segundos_por_semilla"].map(lambda x: num_es(x, 0)),
+            "minuto del mes al terminar": sem["minutos_al_terminar"].map(num_es),
+            "reserva (min)": sem["reserva_minutos"].map(num_es), "por qué se cortó": sem["motivo"].map(decimales_es)})
         oper.append(_plegable("Semillas por mes: entrenamiento, reserva y por qué se cortó", _tabla(tabla)))
     if not alertas.empty:
         oper.append(_plegable(f"Todas las alertas ({len(alertas)})", _tabla(alertas)))
+    hora = lambda t: "" if pd.isna(t) else f"{pd.Timestamp(t):%d/%m %H:%M:%S}"
+    if not registro.empty:
+        registro = pd.DataFrame({
+            "mes": registro["mes"], "archivo": registro["archivo"], "filas": registro["filas"].map(lambda x: num_es(x, 0)),
+            "inicio": registro["inicio"].map(hora), "fin": registro["fin"].map(hora), "estado": registro["estado"],
+            "minutos": (registro["segundos"] / 60).map(num_es)})
     oper.append(_plegable("Archivos procesados", _tabla(registro)))
+    if not modelos.empty:
+        modelos = pd.DataFrame({
+            "estrategia": modelos["estrategia"], "versión": modelos["version"], "meses de entrenamiento": modelos["meses"],
+            "filas": modelos["filas"].map(lambda x: num_es(x, 0)), "minutos": modelos["minutos"].map(num_es),
+            "creado": modelos["creado"].map(hora)})
     oper.append(_plegable("Modelos entrenados", _tabla(modelos)))
     return [("estrategias", "Estrategias", estr), ("datos", "Datos y drift", datos), ("operacion", "Operación", oper)]
 
 
 # ---------------------------------------------------------------------------------------------
+AVISO_TIEMPO_MARGEN = 0.5  # minutos antes del límite desde los que el aviso de tiempo sí cuenta para el semáforo
+
+
+def _tiempo_informativo(alertas):
+    """El aviso "la corrida va en X min" salta desde el 80 % del límite (12 min), pero B está hecho para usar el tiempo
+    que sobra (apunta a 14 min), así que saltaba todos los meses y dejaba el semáforo siempre en "Con avisos". En el
+    reporte cuenta como informativo (baja) salvo que la corrida quede a menos de medio minuto del límite."""
+    if alertas.empty:
+        return alertas
+    alertas = alertas.copy()
+    minutos = pd.to_numeric(alertas["mensaje"].str.extract(r"^la corrida va en ([\d.]+) min")[0], errors="coerce")
+    tranquila = (alertas["paso"] == "operacion") & (alertas["severidad"] == "media") & \
+        (minutos < CFG["limite_minutos"] - AVISO_TIEMPO_MARGEN)
+    alertas.loc[tranquila, "severidad"] = "baja"
+    orden = alertas["severidad"].map({"alta": 0, "media": 1, "baja": 2}).fillna(3)
+    return alertas.assign(_o=orden).sort_values(["mes", "_o"], ascending=[False, True], kind="stable").drop(columns="_o")
+
+
 def generar(con=None):
     from .db import conectar
     propia = con is None
@@ -413,6 +490,9 @@ def generar(con=None):
     tiempos = q("SELECT * FROM tiempos ORDER BY mes, paso")
     modelos = q("SELECT estrategia, version, meses, filas, round(segundos / 60, 1) AS minutos, creado FROM modelos ORDER BY creado DESC")
     envios = q("SELECT mes, estrategia, sum(enviar) AS envios, count(*) AS clientes FROM predicciones GROUP BY ALL ORDER BY mes, estrategia")
+    alertas = _tiempo_informativo(alertas)
+    alertas["mensaje"] = alertas["mensaje"].map(decimales_es)
+    decisiones["motivo"] = decisiones["motivo"].map(decimales_es)
 
     datos = _datos_tablero(q, estrategias, registro, decisiones, alertas, metricas, chequeos, envios)
     pestañas = _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, tiempos, modelos, envios)
@@ -453,7 +533,8 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:600;letter-spacing:-.01e
 select{font:inherit;font-size:16px;padding:6px 10px;border-radius:6px;border:1px solid #3a557a;background:#12325a;color:#fff;min-height:40px}
 .estado{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;background:#fff;color:$NAVY}
 .wrap{max-width:1280px;margin:0 auto;padding:12px max(3vw,16px) 40px}
-.aviso{font-size:12.5px;color:$TINTA2;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.aviso{font-size:12.5px;color:$TINTA2;margin-bottom:4px}
+.leyenda{font-size:12.5px;color:$TINTA2;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}
 .leg{white-space:nowrap}
 .chip{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
@@ -514,7 +595,8 @@ PAGINA = """<!doctype html><html lang="es"><head><meta charset="utf-8">
   <div class="ctl"><span class="estado" id="estado"></span><label for="mes">Mes procesado</label><select id="mes"></select></div>
 </div></div>
 <div class="wrap">
-<div class="aviso"><span>Actualizado $ACTUALIZADO. La ganancia, el AUC y la precisión llegan con 2 meses de rezago.</span>$LEYENDA</div>
+<div class="aviso">Actualizado $ACTUALIZADO. La ganancia, el AUC y la precisión llegan con 2 meses de rezago.</div>
+<div class="leyenda">$LEYENDA</div>
 <div id="tablero">
 <div class="kpis" id="kpis"></div>
 <div class="paso" id="paso"></div>
@@ -534,7 +616,7 @@ PAGINA = """<!doctype html><html lang="es"><head><meta charset="utf-8">
   <div class="panel"><div class="ph"><h2>Salud de los datos</h2><span class="i" title="Las 10 variables más importantes del modelo. Gris: estable. Ámbar: a vigilar (PSI > 0,10). Dorado: drift fuerte (PSI > 0,25). Rojo: vino rota y se anuló ese mes.">i</span></div>
     <p class="q">¿Vienen bien las variables que más pesan?</p><div class="fig" id="f_dat"></div></div>
 </div>
-<div class="meses"><table><thead><tr><th>Mes</th><th>Estado</th><th>Entregada</th><th>Clientes</th><th>A contactar</th><th>Variables rotas</th><th>PSI score</th><th>Minutos</th></tr></thead><tbody id="filas"></tbody></table></div>
+<div class="meses"><table><thead><tr><th>Mes</th><th>Estado</th><th>Entregada</th><th>Clientes</th><th>A contactar</th><th>Variables rotas</th><th title="PSI de las probabilidades de la estrategia entregada: A y C contra 201911-201912, B contra su mes anterior (igual que el gráfico Estabilidad del score). El aviso &quot;el score cambió mucho contra el mes anterior&quot; es otra comparación: siempre contra el mes anterior.">PSI del score <span class="i">i</span></th><th>Minutos</th></tr></thead><tbody id="filas"></tbody></table></div>
 </div>
 <h3 class="det">Detalle</h3>
 <nav class="tabs">$BOTONES</nav>
@@ -548,7 +630,8 @@ JS = r"""
 const D = $DATOS;
 const E = D.E, ESTADO = $ESTADO, TINTA = "$TINTA", TINTA2 = "$TINTA2", GRILLA = "$GRILLA", EJE = "$EJE", ORO = "#a07d3b";
 const PROD = Object.keys(D.reg).map(Number).sort((a, b) => a - b);
-const corto = m => `${String(m).slice(2, 4)}/${String(m).slice(4)}`;
+const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+const mtxt = m => `${MESES[+m % 100 - 1]}-${Math.floor(+m / 100)}`;   // 201911 -> NOV-2019
 const per = m => Math.floor(m / 100) * 12 + (m % 100) - 1, mesDe = p => Math.floor(p / 12) * 100 + (p % 12) + 1, sumar = (m, k) => mesDe(per(m) + k);
 const fmt = (v, d = 1) => v == null || isNaN(v) ? "–" : v.toLocaleString("es-AR", {minimumFractionDigits: d, maximumFractionDigits: d});
 const ent0 = v => (v || 0).toLocaleString("es-AR");
@@ -569,7 +652,7 @@ if (!PROD.length) {
   document.getElementById("mes").hidden = true;
 }
 const sel = document.getElementById("mes");
-sel.innerHTML = PROD.slice().reverse().map(m => `<option value="${m}">${m}</option>`).join("");
+sel.innerHTML = PROD.slice().reverse().map(m => `<option value="${m}">${mtxt(m)}</option>`).join("");
 sel.addEventListener("change", () => { M = +sel.value; pintar(); });
 document.querySelectorAll(".seg").forEach(g => g.addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
@@ -578,7 +661,7 @@ document.querySelectorAll(".seg").forEach(g => g.addEventListener("click", ev =>
 }));
 
 function layout(extra) {
-  return Object.assign({margin: {l: 42, r: 8, t: 6, b: 28}, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+  return Object.assign({margin: {l: 42, r: 8, t: 6, b: 28}, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", separators: ",.",
     font: {family: "$FUENTE", size: 12, color: TINTA2}, showlegend: true,
     legend: {orientation: "h", y: -0.2, x: 0, font: {size: 12}}, hovermode: "x unified",
     xaxis: {type: "category", gridcolor: "rgba(0,0,0,0)", linecolor: EJE, tickfont: {size: 11}},
@@ -612,7 +695,7 @@ function pintar() {
   const k = [
     ["Estado del mes", estadoTxt[s], `${al.filter(a => a[0] === "alta").length} alta · ${al.filter(a => a[0] === "media").length} media · ${rotas} variables rotas`, ESTADO[s],
      "Semáforo según las alertas del mes: rojo si la corrida falló o hay alguna alerta alta (por ejemplo, variables importantes rotas)."],
-    [`Ganancia real ${L}`, r ? `${fmt(r.g)} M` : "–", r ? `entregó ${eL} · ${delta(r.g, rp && rp.g, 1, " M")}` : sinClase, null,
+    [`Ganancia real ${mtxt(L)}`, r ? `${fmt(r.g)} M` : "–", r ? `entregó ${eL} · ${delta(r.g, rp && rp.g, 1, " M")}` : sinClase, null,
      "Ganancia de la estrategia entregada en el último mes con clase conocida (dos meses antes del elegido)."],
     ["% del techo", r && r.opt ? `${fmt(r.g / r.opt * 100, 0)} %` : "–", r ? `techo ${fmt(r.opt)} M con ${ent0(r.kopt)} envíos` : sinClase, null,
      "Ganancia real sobre la ganancia del mejor corte posible ese mes."],
@@ -635,7 +718,7 @@ function pintar() {
   if (!hechos.length) hechos.push([ESTADO.ok, "Sin alertas altas ni medias. La salida se puede usar."]);
   document.getElementById("paso").innerHTML = hechos.slice(0, 3).map(([c, t]) => `<div><span class="mk" style="background:${c}"></span><span>${esc(t)}</span></div>`).join("");
 
-  const x = lab.map(String);
+  const x = lab.map(mtxt);
   const vacio = {annotations: lab.length ? [] : [{text: "Sin meses con clase todavía", showarrow: false, xref: "paper", yref: "paper", x: 0.5, y: 0.5, font: {color: TINTA2}}]};
 
   // ganancia
@@ -665,15 +748,15 @@ function pintar() {
     ? `Acertó ${acert} de ${dm.length} ${dm.length === 1 ? "mes" : "meses"} · entregado ${fmt(total)} M (${fijas})`
     : "Aparece cuando un mes con estrategia elegida tiene clase (dos meses después)";
   dibujar("f_dec", [
-    {x: dm.map(String), y: ganM, name: "mejor del mes", mode: "markers", marker: {size: 14, color: "#fff", line: {color: TINTA, width: 2}},
+    {x: dm.map(mtxt), y: ganM, name: "mejor del mes", mode: "markers", marker: {size: 14, color: "#fff", line: {color: TINTA, width: 2}},
      text: mejorE, hovertemplate: "mejor: %{text} %{y:.1f} M"},
-    {x: dm.map(String), y: ganE, name: "entregada", mode: "markers", marker: {size: 10, color: dm.map(m => D.col[D.dec[m][0]]), line: {color: TINTA, width: 1}},
+    {x: dm.map(mtxt), y: ganE, name: "entregada", mode: "markers", marker: {size: 10, color: dm.map(m => D.col[D.dec[m][0]]), line: {color: TINTA, width: 1}},
      text: dm.map(m => D.dec[m][0]), hovertemplate: "entregada: %{text} %{y:.1f} M"}],
     {xaxis: {type: "category", gridcolor: "rgba(0,0,0,0)", linecolor: EJE, tickfont: {size: 11}},
      annotations: dm.length ? [] : [{text: "Sin meses elegidos con clase todavía", showarrow: false, xref: "paper", yref: "paper", x: 0.5, y: 0.5, font: {color: TINTA2}}]});
 
   // PSI del score
-  const xp = prod.map(String), ys = E.flatMap(e => prod.map(m => psiDe(e, m))).filter(v => v != null);
+  const xp = prod.map(mtxt), ys = E.flatMap(e => prod.map(m => psiDe(e, m))).filter(v => v != null);
   const techo = Math.max(1, ...ys) * 1.3;
   dibujar("f_psi", E.map(e => linea(e, xp, prod.map(m => { const v = psiDe(e, m); return v == null ? null : Math.max(v, 0.001); }), "PSI %{y:.3f}")),
     {yaxis: {type: "log", gridcolor: GRILLA, tickvals: [0.001, 0.01, 0.1, 0.25, 1, 4], ticktext: ["0,001", "0,01", "0,10", "0,25", "1", "4"],
@@ -685,7 +768,7 @@ function pintar() {
   // salud de datos: mapa por estado
   const niv = {ok: 0, vigilar: 1, drift: 2, rota: 3, faltante: 3};
   const vars = D.vars;
-  dibujar("f_dat", [{type: "heatmap", x: prod.map(corto), y: vars.map((v, i) => `${i + 1}. ${v.length > 18 ? v.slice(0, 17) + "…" : v}`),
+  dibujar("f_dat", [{type: "heatmap", x: prod.map(mtxt), y: vars.map((v, i) => `${i + 1}. ${v.length > 18 ? v.slice(0, 17) + "…" : v}`),
     z: vars.map(v => prod.map(m => niv[((D.chq[v] || {})[m] || [0, "ok"])[1]] || 0)), zmin: 0, zmax: 3, showscale: false, xgap: 2, ygap: 2,
     colorscale: [[0, "#eef0f3"], [0.2, "#eef0f3"], [0.2, "#e3b26b"], [0.5, "#e3b26b"], [0.5, ORO], [0.8, ORO], [0.8, ESTADO.alta], [1, ESTADO.alta]],
     customdata: vars.map(v => prod.map(m => (D.chq[v] || {})[m] || [0, "ok"])), hovertemplate: "%{y} · %{x}<br>PSI %{customdata[0]:.2f} · %{customdata[1]}<extra></extra>"}],
