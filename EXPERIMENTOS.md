@@ -1,6 +1,6 @@
 # Experimentos
 
-Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **41 ideas**; adoptamos 9
+Todo lo que probamos para mejorar el pipeline, cómo lo medimos y qué decidimos. Probamos **43 ideas**; adoptamos 9
 (5 mejoran la ganancia; las otras 4 son de velocidad, robustez, reporte u operación). Casi todo lo demás quedó dentro del ruido
 o perdió. Antes de probar una idea nueva, mirar acá si ya se descartó.
 
@@ -52,6 +52,8 @@ evaluados. "Meses" = en cuántos de los meses evaluados gana.
 | 39 | B con solo `BAJA+2` positiva (`t−2`) | Contra B original: −130,9 M; AUC 0,94226 → 0,93543 | 0 de 4 | Descartada |
 | 40 | Reordenar A cerca del corte, 50/50 | Contra A original: +1,1 M (+0,2 %); AUC prácticamente igual | 2 de 4 | Descartada |
 | 41 | Reordenar C cerca del corte, 50/50 o 75/25 | Contra C original: −1,1 M con 50/50 y −2,2 M con 75/25 | 0 de 4 en ambos | Descartada |
+| 42 | Bajar el cupo cuando aumenta la proporción de clientes entrantes | Piloto 2019: −0,92 M/mes frente al 3,2 % fijo | 2 de 5 | Descartada |
+| 43 | Bajar el cupo según la actividad de los clientes entre el 2,8 % y el 3,2 % | Piloto 2019: mismo cupo y ganancia en los cinco meses | 0 de 5 | Descartada |
 
 ## Cómo medimos
 
@@ -176,6 +178,9 @@ así que es una mejora de estabilidad, no de ganancia esperada. El reporte muest
   porque el modelo sobreestima las bajas cuando el mes cambia.
 - *Revisión del 3,2 % con el modelo actual*: queda unos 5 M por mes debajo del óptimo de cada mes (que es optimista,
   porque mira la clase del mismo mes) y le gana unos 3 M al corte por curva. Se mantiene.
+
+- *Cupo según clientes entrantes (42).* Se baja al 2,8 % si la proporción de clientes ausentes el mes anterior supera el máximo de referencia. Con referencia de febrero a junio de 2019, ganó en agosto y octubre, perdió en septiembre y noviembre y empató en julio (−4,62 M en total con el ranking piloto). Con referencia de febrero a noviembre de 2019, en diciembre de 2019–abril de 2020 sumó 15,32 M en A y 9,82 M en B, con mejora solo en enero y febrero de 2020. La señal no fue consistente.
+- *Actividad cerca del corte (43).* En el mismo piloto de tres semillas, se estimó la tasa de BAJA+2 del tramo según si cayeron las transacciones del cliente respecto del mes anterior, usando solo campañas con clase conocida. De julio a noviembre de 2019 la estimación siempre superó el 2,5 % de equilibrio. Mantuvo el cupo en los cinco meses, incluso en agosto y octubre, cuando convenía bajarlo.
 
 **Faltantes**
 - *Indicadores de ausencia e imputación Ridge (32–33).* La mejor variante fue Ridge con variables rankeadas
