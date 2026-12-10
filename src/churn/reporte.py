@@ -49,10 +49,6 @@ def num_es(x, d=1):
     return f"{float(x):,.{d}f}".replace(",", "@").replace(".", ",").replace("@", ".")
 
 
-def pct_es(x, d=1):
-    return "" if x is None or pd.isna(x) else num_es(float(x) * 100, d) + " %"
-
-
 def decimales_es(texto):
     """Mensajes guardados por el pipeline con punto decimal (13.4 min, PSI 0.15) -> coma decimal."""
     return re.sub(r"(?<=\d)\.(?=\d)", ",", str(texto)) if isinstance(texto, str) else texto
@@ -337,16 +333,8 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
     if mes is not None:
         estr.append(_perfil_contactados(q, mes, decisiones))
     if not metricas.empty:
-        mt = metricas
-        tabla = pd.DataFrame({
-            "mes": mt["mes"], "estrategia": mt["estrategia"], "envíos": mt["envios"].map(lambda x: num_es(x, 0)),
-            "ganancia (M)": mt["ganancia"].map(num_es), "techo (M)": mt["ganancia_optima"].map(num_es),
-            "envíos del techo": mt["envios_optimos"].map(lambda x: num_es(x, 0)),
-            "dejado por el corte (M)": (mt["ganancia_optima"] - mt["ganancia"]).map(num_es),
-            "AUC": mt["auc"].map(lambda x: num_es(x, 3)), "BAJA+2 del mes": mt["baja2"].map(lambda x: num_es(x, 0))})
-        estr.append(_plegable("Tabla de métricas por mes y estrategia",
-                              "<p class='nota'>Ganancia en millones. Techo: la ganancia con el mejor corte posible ese mes.</p>"
-                              + _tabla(tabla)))
+        tabla = metricas.assign(perdida_por_corte=metricas["ganancia_optima"] - metricas["ganancia"])
+        estr.append(_plegable("Tabla de métricas por mes y estrategia", _tabla(tabla)))
     if not decisiones.empty:
         estr.append(_plegable("Historial de decisiones", _tabla(decisiones)))
 
@@ -390,14 +378,8 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
             datos.append("<div class='panel'>" + _html_fig(fig) + "</div>")
 
         problemas = ch[ch["estado"].isin(["rota", "faltante", "drift"])].sort_values(["mes", "importancia_rank"], ascending=[False, True])
-        tabla = pd.DataFrame({
-            "mes": problemas["mes"], "variable": problemas["variable"], "estado": problemas["estado"],
-            "puesto en importancia": problemas["importancia_rank"].map(lambda x: num_es(x, 0)),
-            "PSI": problemas["psi"].map(lambda x: num_es(x, 2)),
-            "nulos": problemas["nulos"].map(pct_es), "nulos en la referencia": problemas["nulos_ref"].map(pct_es),
-            "ceros": problemas["ceros"].map(pct_es), "ceros en la referencia": problemas["ceros_ref"].map(pct_es)})
         datos.append(_plegable("Detalle de variables rotas, faltantes o con drift",
-                               "<p class='nota'>Referencia: los meses de 2019 contra los que se mide el drift.</p>" + _tabla(tabla)))
+                               _tabla(problemas[["mes", "variable", "estado", "importancia_rank", "psi", "nulos", "nulos_ref", "ceros", "ceros_ref"]])))
     else:
         datos.append(_sin_datos("Sin chequeos todavía."))
 
@@ -431,27 +413,13 @@ def _detalle(q, estrategias, registro, decisiones, alertas, metricas, chequeos, 
         _layout(fig, 240, "Semillas adaptables: cuántas entrenó cada mes", leyenda=False)
         fig.update_yaxes(range=[0, int(sem["maximo"].max()) + 1])
         oper.append("<div class='panel'>" + _html_fig(fig) + "</div>")
-        tabla = pd.DataFrame({
-            "mes": sem["mes"], "estrategia": sem["estrategia"], "semillas": sem["semillas"], "mínimo": sem["minimo"],
-            "máximo": sem["maximo"], "minutos de entrenamiento": sem["minutos_entreno"].map(num_es),
-            "segundos por semilla": sem["segundos_por_semilla"].map(lambda x: num_es(x, 0)),
-            "minuto del mes al terminar": sem["minutos_al_terminar"].map(num_es),
-            "reserva (min)": sem["reserva_minutos"].map(num_es), "por qué se cortó": sem["motivo"].map(decimales_es)})
+        tabla = sem[["mes", "estrategia", "semillas", "minimo", "maximo", "minutos_entreno", "segundos_por_semilla",
+                     "minutos_al_terminar", "reserva_minutos", "motivo"]].round(2)
+        tabla["motivo"] = tabla["motivo"].map(decimales_es)
         oper.append(_plegable("Semillas por mes: entrenamiento, reserva y por qué se cortó", _tabla(tabla)))
     if not alertas.empty:
         oper.append(_plegable(f"Todas las alertas ({len(alertas)})", _tabla(alertas)))
-    hora = lambda t: "" if pd.isna(t) else f"{pd.Timestamp(t):%d/%m %H:%M:%S}"
-    if not registro.empty:
-        registro = pd.DataFrame({
-            "mes": registro["mes"], "archivo": registro["archivo"], "filas": registro["filas"].map(lambda x: num_es(x, 0)),
-            "inicio": registro["inicio"].map(hora), "fin": registro["fin"].map(hora), "estado": registro["estado"],
-            "minutos": (registro["segundos"] / 60).map(num_es)})
     oper.append(_plegable("Archivos procesados", _tabla(registro)))
-    if not modelos.empty:
-        modelos = pd.DataFrame({
-            "estrategia": modelos["estrategia"], "versión": modelos["version"], "meses de entrenamiento": modelos["meses"],
-            "filas": modelos["filas"].map(lambda x: num_es(x, 0)), "minutos": modelos["minutos"].map(num_es),
-            "creado": modelos["creado"].map(hora)})
     oper.append(_plegable("Modelos entrenados", _tabla(modelos)))
     return [("estrategias", "Estrategias", estr), ("datos", "Datos y drift", datos), ("operacion", "Operación", oper)]
 
